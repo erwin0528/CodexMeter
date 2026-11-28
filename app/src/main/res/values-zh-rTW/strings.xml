@@ -592,4 +592,5 @@
     <string name="settings_cat_keepsakes_open">看看</string>
     <string name="settings_cat_keepsakes_title">陽台紀念品</string>
     <string name="settings_cat_keepsakes_hint">點已解鎖的紀念品擺上陽台，再點一次收起來。不用每天來，達標就會一直留著。</string>
+    <string name="settings_cat_roam">在帳號、設定頁也出來散步</string>
 </resources>

@@ -224,7 +224,7 @@ private fun cappedSp(sizeDp: Float): androidx.compose.ui.unit.TextUnit {
 }
 
 /** 兩隻貓互相讓路：各自最遠只能走到「對方現在或正要去的位置」再隔一段距離。 */
-private fun bindSpacing(ginger: CatWalker, black: CatWalker, blackHome: Boolean, maxX: Float) {
+internal fun bindSpacing(ginger: CatWalker, black: CatWalker, blackHome: Boolean, maxX: Float) {
     ginger.limit = {
         if (blackHome) {
             CatSpacing.gingerLimit(maxX, maxX - black.x, maxX - black.targetX)
@@ -541,7 +541,7 @@ private fun stillCatMotion(): CatMotion {
 // 繪製參數都是同一隻貓的狀態，拆成物件反而難讀；畫的分支是各種心情與互動
 @Suppress("FunctionNaming", "LongParameterList", "CyclomaticComplexMethod")
 @Composable
-private fun QuotaCat(
+internal fun QuotaCat(
     mood: HomeMascotMood,
     interaction: MascotInteraction,
     sleepy: Boolean,
@@ -770,7 +770,7 @@ private const val PURR_WAVE_GROWTH = 6f
  * 參數本身也可以是一句台詞（例如點心名稱），會先翻成文字再塞進去。
  */
 @Composable
-private fun reactionText(line: HomeMascotLine): String {
+internal fun reactionText(line: HomeMascotLine): String {
     val args = line.args.map { arg -> if (arg is HomeMascotLine) reactionText(arg) else arg }
     return when (args.size) {
         0 -> stringResource(line.resId)

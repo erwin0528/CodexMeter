@@ -42,6 +42,8 @@ data class CatMemory(
     val progress: CatProgress = CatProgress(),
     /** 等著下次開 App 時講的事件（桌面偷餵、壓線清光光…）。 */
     val events: CatPendingEvents = CatPendingEvents(),
+    /** 貓會不會跑到「帳號」「設定」分頁的分頁列上散步。 */
+    val roamOtherTabs: Boolean = true,
 ) {
     /** 黑貓現在在不在陽台上。 */
     val blackHome: Boolean get() = blackAdopted && !blackAway

@@ -71,6 +71,12 @@ internal fun CatFamilyCard() {
                     }
                 }
             }
+            CatRow(text = stringResource(R.string.settings_cat_roam)) {
+                Switch(
+                    checked = memory.roamOtherTabs,
+                    onCheckedChange = { roam -> scope.launch { store.update { it.copy(roamOtherTabs = roam) } } },
+                )
+            }
             CatRow(text = stringResource(R.string.settings_cat_keepsakes, memory.progress.keepsakes.size)) {
                 TextButton(onClick = { showKeepsakes = true }) {
                     Text(stringResource(R.string.settings_cat_keepsakes_open))

@@ -49,6 +49,31 @@ class CatGoldenScreenshotTest {
         ),
     )
 
+    /** 帳號、設定分頁上站在分頁列上緣散步的兩隻貓（剛摸過橘貓，冒出泡泡）。 */
+    @Test
+    fun roamingCatsOnTabBar() {
+        listOf(ThemeMode.LIGHT to "light", ThemeMode.DARK to "dark").forEach { (mode, suffix) ->
+            pinGoldenEnvironment {
+                captureRoboImage(
+                    filePath = "src/test/roborazzi/cat_roaming_$suffix.png",
+                    roborazziComposeOptions = RoborazziComposeOptions.Builder()
+                        .addOption(RoborazziComposeLocaleOption("zh-rTW"))
+                        .addOption(RoborazziComposeSizeOption(360, 90))
+                        .build(),
+                ) {
+                    val store = InMemoryCatMemoryStore(CatMemory().adoptedBlack("墨點"))
+                    CompositionLocalProvider(LocalCatMemoryStore provides store) {
+                        CodexMeterTheme(themeMode = mode) {
+                            Surface(modifier = Modifier.fillMaxSize()) {
+                                RoamingCats()
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     /** 八枚陽台紀念品的小圖。 */
     @Test
     fun keepsakeIcons() {

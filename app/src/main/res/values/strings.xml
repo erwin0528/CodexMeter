@@ -592,4 +592,5 @@
     <string name="settings_cat_keepsakes_open">View</string>
     <string name="settings_cat_keepsakes_title">Terrace keepsakes</string>
     <string name="settings_cat_keepsakes_hint">Tap an unlocked keepsake to place it on the terrace; tap again to put it away. No daily chores—once earned, it stays.</string>
+    <string name="settings_cat_roam">Wander on Account &amp; Settings too</string>
 </resources>

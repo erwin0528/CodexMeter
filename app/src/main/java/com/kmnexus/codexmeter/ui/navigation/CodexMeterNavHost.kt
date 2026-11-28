@@ -658,6 +658,24 @@ fun CodexMeterNavHost(
         // The per-provider login flow is a full-screen modal; hiding the tab bar there keeps its
         // actions and error text from being covered by the floating bar.
         val showBottomBar = tabs.any { it.route == currentRoute }
+        // 帳號、設定分頁：兩隻貓站在分頁列膠囊上緣散步（首頁已經有陽台，不重複）。
+        // 外層 Box 沒有任何點擊處理，只有貓身上吃得到點擊，下面的內容照樣點得到。
+        if (showBottomBar && currentRoute != CodexMeterRoute.Home.route) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(
+                        start = CodexMeterSpacing.xl,
+                        end = CodexMeterSpacing.xl,
+                        bottom = CodexMeterSpacing.md + BOTTOM_PILL_HEIGHT,
+                    ),
+                contentAlignment = Alignment.BottomCenter,
+            ) {
+                com.kmnexus.codexmeter.ui.home.RoamingCats(modifier = Modifier.fillMaxWidth(BOTTOM_PILL_WIDTH_FRACTION))
+            }
+        }
         if (showBottomBar) {
         CodexMeterBottomBar(
             modifier = Modifier.align(Alignment.BottomCenter),
@@ -737,8 +755,8 @@ private fun CodexMeterBottomBar(
     ) {
         QmLiquidGlassSurface(
             modifier = Modifier
-                .fillMaxWidth(0.86f)
-                .height(68.dp),
+                .fillMaxWidth(BOTTOM_PILL_WIDTH_FRACTION)
+                .height(BOTTOM_PILL_HEIGHT),
             role = LiquidGlassSurfaceRole.Navigation,
             cornerRadius = 34.dp,
             contentPadding = PaddingValues(5.dp),
@@ -931,3 +949,7 @@ private fun buildOAuthUrl(
         "&state=$state" +
         "&code_challenge=$codeChallenge" +
         "&code_challenge_method=S256"
+
+/** 底部分頁列那顆玻璃膠囊的大小；分頁上散步的貓站在它的上緣。 */
+private val BOTTOM_PILL_HEIGHT = 68.dp
+private const val BOTTOM_PILL_WIDTH_FRACTION = 0.86f

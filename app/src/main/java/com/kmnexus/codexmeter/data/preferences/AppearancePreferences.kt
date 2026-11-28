@@ -67,6 +67,7 @@ class AppearancePreferences(
         blackAdopted = this[Keys.BLACK_ADOPTED] ?: false,
         blackName = this[Keys.BLACK_NAME].orEmpty(),
         blackAway = this[Keys.BLACK_AWAY] ?: false,
+        roamOtherTabs = this[Keys.ROAM_OTHER_TABS] ?: true,
         progress = CatProgress(
             groomCount = this[Keys.GROOMS] ?: 0,
             nightBlackCount = this[Keys.NIGHT_BLACK] ?: 0,
@@ -104,6 +105,7 @@ class AppearancePreferences(
         this[Keys.BLACK_ADOPTED] = next.blackAdopted
         this[Keys.BLACK_NAME] = next.blackName
         this[Keys.BLACK_AWAY] = next.blackAway
+        this[Keys.ROAM_OTHER_TABS] = next.roamOtherTabs
         this[Keys.GROOMS] = next.progress.groomCount
         this[Keys.NIGHT_BLACK] = next.progress.nightBlackCount
         this[Keys.EVENING_DAYS] = next.progress.eveningDays
@@ -134,6 +136,7 @@ class AppearancePreferences(
         val BLACK_ADOPTED = booleanPreferencesKey("cat_black_adopted")
         val BLACK_NAME = stringPreferencesKey("cat_black_name")
         val BLACK_AWAY = booleanPreferencesKey("cat_black_away")
+        val ROAM_OTHER_TABS = booleanPreferencesKey("cat_roam_other_tabs")
         val GROOMS = intPreferencesKey("cat_groom_count")
         val NIGHT_BLACK = intPreferencesKey("cat_night_black_count")
         val EVENING_DAYS = intPreferencesKey("cat_evening_days")
