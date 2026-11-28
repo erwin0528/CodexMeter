@@ -38,15 +38,27 @@ internal class CatWalker(private val scope: CoroutineScope) {
 
     val x: Float get() = position.value
 
+    /** 正在走去的地方（沒在走就等於現在位置）；另一隻貓排路線時要避開。 */
+    var targetX: Float = 0f
+        private set
+
+    /** 現在最遠能走到哪（避免跟另一隻貓疊在一起）；舞台會在每次重組時更新。 */
+    var limit: () -> Float = { Float.MAX_VALUE }
+
+    /** 現在是不是正在走路。 */
+    val moving: Boolean get() = position.isRunning
+
     /** 被叫回碗邊（例如加菜）：小跑步回家。 */
     fun goHome() = walkTo(0f)
 
     fun walkTo(target: Float) {
-        scope.launch { move(target, CatWalkPlanner.walkMillis(position.value, target) / RUN_SPEEDUP) }
+        val bounded = minOf(target, limit()).coerceAtLeast(0f)
+        scope.launch { move(bounded, CatWalkPlanner.walkMillis(position.value, bounded) / RUN_SPEEDUP) }
     }
 
     suspend fun move(target: Float, millis: Long) {
         if (target == position.value) return
+        targetX = target
         facingLeft = target < position.value
         try {
             position.animateTo(target, tween(millis.toInt(), easing = LinearEasing))
@@ -54,6 +66,8 @@ internal class CatWalker(private val scope: CoroutineScope) {
             // 被別的移動（例如點碗叫回家）打斷：停在當下位置就好，不算錯誤。
             // 外層協程真的被取消時要照常往上丟，散步迴圈才會停。
             scope.coroutineContext[kotlinx.coroutines.Job]?.takeIf { !it.isActive }?.let { throw interrupted }
+        } finally {
+            targetX = position.value
         }
     }
 
@@ -78,9 +92,10 @@ internal fun rememberCatWalker(canWalk: Boolean, maxX: Float): CatWalker {
         }
         val random = Random.Default
         while (true) {
-            val step = CatWalkPlanner.next(random, walker.x, maxX)
+            val step = CatWalkPlanner.next(random, walker.x, minOf(maxX, walker.limit()))
             delay(step.idleMillis)
-            walker.move(step.targetX, step.walkMillis)
+            // 發呆的這段時間另一隻貓可能走過來了：出發前再確認一次不會撞上
+            walker.move(minOf(step.targetX, walker.limit()).coerceAtLeast(0f), step.walkMillis)
         }
     }
     return walker

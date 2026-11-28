@@ -39,6 +39,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -221,6 +222,25 @@ private fun cappedSp(sizeDp: Float): androidx.compose.ui.unit.TextUnit {
     return with(density) { (sizeDp * scale).dp.toSp() }
 }
 
+/** 兩隻貓互相讓路：各自最遠只能走到「對方現在或正要去的位置」再隔一段距離。 */
+private fun bindSpacing(ginger: CatWalker, black: CatWalker, blackHome: Boolean, maxX: Float) {
+    ginger.limit = {
+        if (blackHome) {
+            CatSpacing.gingerLimit(maxX, maxX - black.x, maxX - black.targetX)
+        } else {
+            maxX
+        }
+    }
+    black.limit = { CatSpacing.blackLimit(maxX, ginger.x, ginger.targetX) }
+}
+
+/** 半夜點睡著的黑貓：迷糊地報一下眼前這碗剩多少，再趴回去睡。不知道剩多少就不講（回 false）。 */
+private fun MascotInteraction.reportGroggily(remaining: Int?): Boolean {
+    remaining ?: return false
+    say(HomeMascotReaction.Talk, HomeMascotLine(R.string.home_cat_midnight_groggy, listOf(remaining)))
+    return true
+}
+
 /** 點台詞報碗況：橘貓報眼前這碗，黑貓在的話接著報「另一碗」。 */
 private fun CoroutineScope.reportBowls(family: CatFamilyInteractions, bowlLine: HomeMascotLine, watch: MascotWatch?) {
     family.ginger.say(HomeMascotReaction.Bowl, bowlLine)
@@ -308,8 +328,8 @@ private fun MascotLineRow(line: String, dot: Color?, onClick: () -> Unit) {
  * 貓的舞台：碗固定在左邊，橘貓從碗邊出發散步；黑貓收編後住在右邊，鏡像地往左散步。
  * 黑貓還沒收編時，右下角只探出一對耳朵，點了就跳出收編視窗。
  */
-// Compose 元件慣例用大寫開頭；舞台要同時拿狀態、兩隻貓、記憶與動作，拆開反而更難讀
-@Suppress("FunctionNaming", "LongParameterList", "LongMethod")
+// Compose 元件慣例用大寫開頭；舞台要同時拿狀態、兩隻貓、記憶與動作（分支多是「有沒有黑貓」的判斷），拆開反而更難讀
+@Suppress("FunctionNaming", "LongParameterList", "LongMethod", "CyclomaticComplexMethod")
 @Composable
 private fun CatStage(
     state: HomeMascotState,
@@ -334,9 +354,20 @@ private fun CatStage(
             maxX = maxX,
         )
         val blackX = { maxX - blackWalker.x }
+        SideEffect { bindSpacing(walker, blackWalker, blackHome = black != null, maxX = maxX) }
+        CatPairBehavior(
+            family = family,
+            walkers = walker to blackWalker,
+            blackScreenX = blackX,
+            enabled = black != null && stage.level.walks && !stage.sleepy && !blackSleepy,
+            onGroomed = actions.groomed,
+        )
         val dark = CodexMeterTheme.colors.isDark
         val handlers = StageHandlers(
-            onPet = actions.pet,
+            onPet = { cat ->
+                val groggy = if (cat == StageCat.Black && blackSleepy) black else null
+                if (groggy == null || !groggy.reportGroggily(state.remainingPercent)) actions.pet(cat)
+            },
             onFeed = {
                 actions.feed()
                 walker.goHome()
@@ -521,7 +552,8 @@ private fun QuotaCat(
     // 切帳號或刷新時，碗裡的飼料高度和顏色慢慢流過去，不要一下跳
     val foodColor by animateColorAsState(targetFoodColor, label = "food-color")
     val bowlFill by animateFloatAsState(mood.bowlFill, label = "bowl-fill")
-    val motion = rememberCatMotion(rememberCodexMeterAnimatorsEnabled() && idleAnimations)
+    // 睡著時完全不跑動畫（0fps），只剩靜止的畫面
+    val motion = rememberCatMotion(rememberCodexMeterAnimatorsEnabled() && idleAnimations && !sleepy)
 
     Canvas(modifier = modifier) {
         val unit = size.minDimension / 64f
@@ -531,7 +563,8 @@ private fun QuotaCat(
             val purring = reaction == HomeMascotReaction.Purr
             val idleAsleep = sleepy && reaction == HomeMascotReaction.None
             // 走路位置只在畫的階段讀，不會讓整個畫面重組；走路時身體跟著步伐上下晃
-            val x = walkX()
+            // 搶碗時往面向的方向擠一下
+            val x = walkX() + interaction.lean * LEAN_UNITS * if (facingLeft) -1f else 1f
             val walkBob = abs(sin(x * WALK_BOB_FREQUENCY)) * WALK_BOB_HEIGHT
             translate(left = x) {
                 // 往左走就把貓左右翻過來
@@ -555,6 +588,7 @@ private fun QuotaCat(
             }
             if (showBowl) {
                 drawBowl(mood, bowlFill, ink, foodColor, stroke)
+                drawSnackBadge(snack, foodColor, ink)
                 if (reaction == HomeMascotReaction.Treat) {
                     drawTreat(foodColor, ink, fall = interaction.effect, snack = snack)
                 }
@@ -794,37 +828,7 @@ private fun DrawScope.drawTreat(food: Color, ink: Color, fall: Float, snack: Cat
     if (fall <= 0f || fall >= 1f) return
     val x = TREAT_START_X + (TREAT_END_X - TREAT_START_X) * fall
     val y = TREAT_START_Y + (TREAT_END_Y - TREAT_START_Y) * fall - TREAT_ARC * fall * (1f - fall) * 4f
-    when (snack) {
-        // 小魚乾：橢圓魚身＋三角尾巴
-        CatSnack.DRIED_FISH -> {
-            drawOval(food, Offset(x - 2.4f, y - 1.2f), Size(4f, 2.4f))
-            drawPath(
-                Path().apply {
-                    moveTo(x + 1.4f, y)
-                    lineTo(x + 3.2f, y - 1.3f)
-                    lineTo(x + 3.2f, y + 1.3f)
-                    close()
-                },
-                food,
-            )
-            drawOval(ink, Offset(x - 2.4f, y - 1.2f), Size(4f, 2.4f), style = Stroke(0.8f))
-        }
-        // 肉泥：水滴形
-        CatSnack.CHURU -> {
-            val drop = Path().apply {
-                moveTo(x, y - 2.6f)
-                cubicTo(x + 2.2f, y, x + 1.8f, y + 2f, x, y + 2f)
-                cubicTo(x - 1.8f, y + 2f, x - 2.2f, y, x, y - 2.6f)
-                close()
-            }
-            drawPath(drop, food)
-            drawPath(drop, ink, style = Stroke(0.8f))
-        }
-        CatSnack.KIBBLE -> {
-            drawCircle(food, radius = 1.8f, center = Offset(x, y))
-            drawCircle(ink, radius = 1.8f, center = Offset(x, y), style = Stroke(1f))
-        }
-    }
+    drawSnackShape(snack, Offset(x, y), food, ink)
     if (fall > 0.8f) {
         val a = (fall - 0.8f) / 0.2f
         listOf(Offset(43f, 42f), Offset(55f, 41f)).forEach { c ->
@@ -866,6 +870,7 @@ private const val BLACK_SLEEP_FROM = 1
 private const val BLACK_SLEEP_UNTIL = 5
 private val BLACK_SLEEP_HOURS = BLACK_SLEEP_FROM..BLACK_SLEEP_UNTIL
 private const val BLACK_AT_BOWL_UNITS = 56f
+private const val LEAN_UNITS = 3f
 private const val PEEK_HIT_UNITS = 20f
 private val STAGE_HEIGHT = 82.dp
 private val HINT_ROW_HEIGHT = 20.dp

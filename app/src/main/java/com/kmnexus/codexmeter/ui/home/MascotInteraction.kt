@@ -68,6 +68,11 @@ internal class MascotInteraction(
     /** 嚕下巴時頭歪的方向與幅度，-1～1。 */
     val tilt: Float get() = tiltAnim.value
 
+    private val leanAnim = Animatable(0f)
+
+    /** 搶碗時身體往前擠一下，0～1。 */
+    val lean: Float get() = leanAnim.value
+
     private var resetJob: Job? = null
 
     fun pet(lineFor: (count: Int) -> HomeMascotLine) {
@@ -99,6 +104,26 @@ internal class MascotInteraction(
                 effectAnim.snapTo(0f)
                 effectAnim.animateTo(1f, tween(EFFECT_MILLIS, easing = LinearEasing))
             }
+        }
+    }
+
+    /** 互蹭：冒兩顆淡愛心、跳一下，不算摸頭次數、不震動（不是使用者摸的）。 */
+    fun groom(spoken: HomeMascotLine) {
+        play(HomeMascotReaction.Pet, spoken) {
+            launch {
+                hopAnim.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy))
+                hopAnim.animateTo(0f)
+            }
+            effectAnim.snapTo(0f)
+            effectAnim.animateTo(1f, tween(EFFECT_MILLIS, easing = LinearEasing))
+        }
+    }
+
+    /** 搶碗：講一句，身體往碗擠一下再退回。 */
+    fun squeeze(spoken: HomeMascotLine) {
+        play(HomeMascotReaction.Talk, spoken) {
+            leanAnim.animateTo(1f, tween(LEAN_MILLIS))
+            leanAnim.animateTo(0f, spring(dampingRatio = Spring.DampingRatioMediumBouncy))
         }
     }
 
@@ -145,6 +170,7 @@ internal class MascotInteraction(
         const val EFFECT_MILLIS = 900
         const val TREAT_MILLIS = 700
         const val PURR_WAVES = 3
+        const val LEAN_MILLIS = 250
     }
 }
 

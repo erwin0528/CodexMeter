@@ -13,6 +13,8 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.scale
+import com.kmnexus.codexmeter.domain.cat.CatSnack
 
 /**
  * 貓的毛色。顏色固定，不跟著淺色／深色主題變（貓不會因為你開深色模式就換毛色），
@@ -143,4 +145,47 @@ internal fun DrawScope.drawFaceDetails(head: Path, coat: CatCoat) {
     }
     drawOval(coat.blush, Offset(11.6f, 27.4f), Size(3.6f, 2f))
     drawOval(coat.blush, Offset(24.8f, 27.4f), Size(3.6f, 2f))
+}
+
+/** 三種點心的小圖：飼料＝圓粒、小魚乾＝小魚、肉泥＝水滴。掉進碗的動畫跟碗邊的小徽章共用。 */
+internal fun DrawScope.drawSnackShape(snack: CatSnack, center: Offset, food: Color, ink: Color) {
+    val (x, y) = center
+    when (snack) {
+        // 小魚乾：橢圓魚身＋三角尾巴
+        CatSnack.DRIED_FISH -> {
+            drawOval(food, Offset(x - 2.4f, y - 1.2f), Size(4f, 2.4f))
+            drawPath(
+                Path().apply {
+                    moveTo(x + 1.4f, y)
+                    lineTo(x + 3.2f, y - 1.3f)
+                    lineTo(x + 3.2f, y + 1.3f)
+                    close()
+                },
+                food,
+            )
+            drawOval(ink, Offset(x - 2.4f, y - 1.2f), Size(4f, 2.4f), style = Stroke(0.8f))
+        }
+        // 肉泥：水滴形
+        CatSnack.CHURU -> {
+            val drop = Path().apply {
+                moveTo(x, y - 2.6f)
+                cubicTo(x + 2.2f, y, x + 1.8f, y + 2f, x, y + 2f)
+                cubicTo(x - 1.8f, y + 2f, x - 2.2f, y, x, y - 2.6f)
+                close()
+            }
+            drawPath(drop, food)
+            drawPath(drop, ink, style = Stroke(0.8f))
+        }
+        CatSnack.KIBBLE -> {
+            drawCircle(food, radius = 1.8f, center = Offset(x, y))
+            drawCircle(ink, radius = 1.8f, center = Offset(x, y), style = Stroke(1f))
+        }
+    }
+}
+
+/** 碗左下角的小徽章：一看就知道現在是哪種點心（長按碗可以換）。 */
+internal fun DrawScope.drawSnackBadge(snack: CatSnack, food: Color, ink: Color) {
+    scale(0.75f, 0.75f, pivot = Offset(41f, 56.5f)) {
+        drawSnackShape(snack, Offset(41f, 56.5f), food, ink.copy(alpha = 0.7f))
+    }
 }

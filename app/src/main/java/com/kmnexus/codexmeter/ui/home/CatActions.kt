@@ -14,6 +14,8 @@ import com.kmnexus.codexmeter.domain.cat.CatMemory
 import com.kmnexus.codexmeter.domain.cat.CatMemoryStore
 import com.kmnexus.codexmeter.domain.cat.CatName
 import com.kmnexus.codexmeter.domain.cat.CatSnack
+import com.kmnexus.codexmeter.domain.cat.groomed
+import com.kmnexus.codexmeter.domain.cat.playedWithBlackAt
 import java.time.LocalDateTime
 import kotlin.random.Random
 import kotlinx.coroutines.CoroutineScope
@@ -41,6 +43,7 @@ internal class CatFamilyInteractions(
 }
 
 /** 舞台上會改到記憶的互動：餵食、摸頭、呼嚕、換點心、收編黑貓。 */
+@Suppress("LongParameterList") // 一包互動回呼，每種互動一個欄位最好對照
 internal class CatActions(
     val snack: CatSnack,
     val feed: () -> Unit,
@@ -48,9 +51,12 @@ internal class CatActions(
     val purr: (StageCat) -> Unit,
     val switchSnack: () -> Unit,
     val adopt: (String) -> Unit,
+    /** 兩隻貓自己互蹭了一次（記進養成進度）。 */
+    val groomed: () -> Unit,
 )
 
-@Suppress("LongMethod") // 每個動作都只有幾行，攤開放在一起比拆成很多小函式好對照
+// 每個動作都只有幾行，攤開放在一起比拆成很多小函式好對照
+@Suppress("LongMethod", "CyclomaticComplexMethod")
 @Composable
 internal fun rememberCatActions(
     family: CatFamilyInteractions,
@@ -74,14 +80,29 @@ internal fun rememberCatActions(
             while (feedTimes.size > FEED_HISTORY) feedTimes.removeAt(0)
             val line = CatDialogue.feedLine(current.snack, CatDialogue.isFull(feedTimes, now))
             currentFamily.ginger.treat { line.line }
-            // 兩隻貓搶碗：黑貓晚一拍跟著評論點心
+            // 兩隻貓搶碗：黑貓晚一拍跑到碗邊、往碗擠一下，順便評論點心
             currentFamily.black?.let { black ->
                 scope.launch {
                     delay(DUET_GAP_MILLIS)
-                    black.say(HomeMascotReaction.Talk, BlackCatLines.feedLine(current.snack))
+                    black.squeeze(BlackCatLines.feedLine(current.snack))
                 }
             }
-            scope.launch { store.update { it.fed().spoke(line.id) } }
+            // 第 5 次餵、還沒教過：提示一次「長按碗可以換點心」
+            val teachSnack = !current.progress.snackHintShown && current.totalFeedCount + 1 >= SNACK_HINT_AT_FEEDS
+            if (teachSnack) {
+                scope.launch {
+                    // 黑貓在的話牠先評論點心，提示排在牠後面
+                    delay(if (currentFamily.black != null) DUET_GAP_MILLIS * 2 else DUET_GAP_MILLIS)
+                    currentFamily.ginger.say(HomeMascotReaction.Talk, HomeMascotLine(R.string.home_cat_snack_hint))
+                }
+            }
+            scope.launch {
+                store.update { memory ->
+                    memory.fed().spoke(line.id).let {
+                        if (teachSnack) it.copy(progress = it.progress.copy(snackHintShown = true)) else it
+                    }
+                }
+            }
         },
         pet = { cat ->
             val interaction = currentFamily.of(cat)
@@ -98,11 +119,12 @@ internal fun rememberCatActions(
                     other.say(HomeMascotReaction.Talk, BlackCatLines.jealousLine(jealous))
                 }
             }
-            scope.launch { store.update { it.petted() } }
+            scope.launch { store.update { it.petted().nightPlayIf(cat) } }
         },
         purr = { cat ->
             val line = if (cat == StageCat.Black) BlackCatLines.purrLine else HomeMascotLine(R.string.home_mascot_purr)
             currentFamily.of(cat).purr(line)
+            if (cat == StageCat.Black) scope.launch { store.update { it.nightPlayIf(cat) } }
         },
         switchSnack = {
             val next = current.snack.next()
@@ -121,7 +143,55 @@ internal fun rememberCatActions(
                 currentFamily.blackResident.say(HomeMascotReaction.Talk, hello)
             }
         },
+        groomed = { scope.launch { store.update { it.groomed() } } },
     )
+}
+
+/** 深夜（23～5 點）跟黑貓玩，算進「夜班小月亮」紀念品。 */
+private fun CatMemory.nightPlayIf(cat: StageCat): CatMemory =
+    if (cat == StageCat.Black) playedWithBlackAt(LocalDateTime.now()) else this
+
+/**
+ * 兩隻貓的默契：走到挨在一起、又都沒在講話時，偶爾互蹭一下（橘貓先、黑貓回嘴），
+ * 偶爾橘貓會說「借過一下」。只在兩隻都醒著、特效全開、App 在前景時才跑。
+ */
+@Suppress("FunctionNaming") // Compose 元件慣例用大寫開頭
+@Composable
+internal fun CatPairBehavior(
+    family: CatFamilyInteractions,
+    walkers: Pair<CatWalker, CatWalker>,
+    blackScreenX: () -> Float,
+    enabled: Boolean,
+    onGroomed: () -> Unit,
+) {
+    val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    val active = enabled && lifecycleState.isAtLeast(Lifecycle.State.RESUMED)
+    val currentFamily by rememberUpdatedState(family)
+    val currentGroomed by rememberUpdatedState(onGroomed)
+    LaunchedEffect(active) {
+        if (!active) return@LaunchedEffect
+        val random = Random.Default
+        val (ginger, black) = walkers
+        while (true) {
+            delay(random.nextLong(MIN_PAIR_CHECK_MILLIS, MAX_PAIR_CHECK_MILLIS))
+            val cats = currentFamily
+            val blackCat = cats.black
+            val idle = !ginger.moving && !black.moving && cats.speaking == null
+            val together = idle && CatSpacing.closeEnough(ginger.x, blackScreenX())
+            val roll = random.nextFloat()
+            when {
+                blackCat == null || !together -> Unit
+                roll < GROOM_CHANCE -> {
+                    cats.ginger.groom(HomeMascotLine(R.string.home_cat_groom_1))
+                    delay(DUET_GAP_MILLIS)
+                    blackCat.groom(HomeMascotLine(R.string.home_cat_groom_2))
+                    currentGroomed()
+                }
+                roll < GROOM_CHANCE + BUMP_CHANCE ->
+                    cats.ginger.say(HomeMascotReaction.Talk, HomeMascotLine(R.string.home_cat_bump_avoid))
+            }
+        }
+    }
 }
 
 /**
@@ -181,6 +251,11 @@ internal fun CatIdleChatter(
 }
 
 private const val FEED_HISTORY = 5
+private const val SNACK_HINT_AT_FEEDS = 5
+private const val MIN_PAIR_CHECK_MILLIS = 6_000L
+private const val MAX_PAIR_CHECK_MILLIS = 10_000L
+private const val GROOM_CHANCE = 0.15f
+private const val BUMP_CHANCE = 0.1f
 private const val JEALOUS_AFTER_PETS = 3
 internal const val DUET_GAP_MILLIS = 2_000L
 private const val MIN_CHATTER_MILLIS = 25_000L
