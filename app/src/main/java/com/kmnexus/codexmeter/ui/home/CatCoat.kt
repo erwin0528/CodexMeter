@@ -4,9 +4,11 @@
 package com.kmnexus.codexmeter.ui.home
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -25,6 +27,10 @@ data class CatCoat(
     val nose: Color,
     val outline: Color,
     val eye: Color,
+    /** 眼睛裡的瞳孔；橘貓眼睛本身就是深色，不用另外畫。 */
+    val pupil: Color? = null,
+    /** 胸口的小月牙（黑貓專屬記號）。 */
+    val moon: Color? = null,
 ) {
     companion object {
         /** 額度貓：原創的奶油橘虎斑。 */
@@ -37,6 +43,23 @@ data class CatCoat(
             nose = Color(0xFFE07A86),
             outline = Color(0xFF5A3A22),
             eye = Color(0xFF3B2A1E),
+        )
+
+        /**
+         * 星夜輪廓黑貓：深炭藍實心＋琥珀金圓眼＋胸口小月牙。
+         * 深色模式用月光銀灰描邊，免得黑貓融進深色背景；淺色模式用更深的墨色描邊。
+         */
+        fun night(dark: Boolean) = CatCoat(
+            fur = if (dark) Color(0xFF141824) else Color(0xFF1E2433),
+            belly = if (dark) Color(0xFF1C2232) else Color(0xFF283044),
+            stripe = null,
+            innerEar = Color(0xFF6B5A7A),
+            blush = Color(0x59F7A1A1),
+            nose = Color(0xFFC98BA0),
+            outline = if (dark) Color(0xA6CBD5E1) else Color(0xFF0B0E17),
+            eye = Color(0xFFFBBF24),
+            pupil = Color(0xFF1A1206),
+            moon = Color(0xFFF5E6B8),
         )
     }
 }
@@ -51,6 +74,46 @@ internal fun DrawScope.drawCoatTail(tail: Path, coat: CatCoat) {
 internal fun DrawScope.drawBellyPatch(body: Path, coat: CatCoat) {
     clipPath(body) {
         drawOval(coat.belly, Offset(14.5f, 39f), Size(10f, 20f))
+    }
+    coat.moon?.let { moon ->
+        // 月牙：一個圓挖掉往右上偏的另一個圓
+        val crescent = Path().apply {
+            addOval(Rect(Offset(17.6f, 37.4f), Size(4.6f, 4.6f)))
+        }
+        val bite = Path().apply {
+            addOval(Rect(Offset(19f, 36.4f), Size(4.4f, 4.4f)))
+        }
+        drawPath(Path.combine(PathOperation.Difference, crescent, bite), moon)
+    }
+}
+
+/** 黑貓琥珀色眼睛裡的直瞳孔；橘貓沒有就不畫。eyeHeight 跟著眨眼變。 */
+internal fun DrawScope.drawPupils(coat: CatCoat, eyeHeight: Float) {
+    val pupil = coat.pupil ?: return
+    val pupilHeight = eyeHeight * 0.7f
+    drawOval(pupil, Offset(15.8f, 25.5f - pupilHeight / 2), Size(0.8f, pupilHeight))
+    drawOval(pupil, Offset(23.4f, 25.5f - pupilHeight / 2), Size(0.8f, pupilHeight))
+}
+
+/** 還沒收編的黑貓：從陽台右下角探出頭頂、兩隻耳朵跟琥珀色眼睛。right 是舞台右邊界（畫布單位）。 */
+internal fun DrawScope.drawPeekingEars(right: Float, coat: CatCoat) {
+    val cx = right - 10f
+    val head = Path().apply {
+        moveTo(cx - 8f, 64f)
+        cubicTo(cx - 8f, 57f, cx - 6f, 54f, cx - 6f, 54f)
+        lineTo(cx - 6.5f, 48f)
+        lineTo(cx - 2.5f, 52.5f)
+        cubicTo(cx - 1f, 52.2f, cx + 1f, 52.2f, cx + 2.5f, 52.5f)
+        lineTo(cx + 6.5f, 48f)
+        lineTo(cx + 6f, 54f)
+        cubicTo(cx + 6f, 54f, cx + 8f, 57f, cx + 8f, 64f)
+        close()
+    }
+    drawPath(head, coat.fur)
+    drawPath(head, coat.outline, style = Stroke(width = 1.6f))
+    listOf(cx - 3f, cx + 3f).forEach { x ->
+        drawOval(coat.eye, Offset(x - 1.3f, 57.2f), Size(2.6f, 2.8f))
+        coat.pupil?.let { drawOval(it, Offset(x - 0.4f, 57.6f), Size(0.8f, 2f)) }
     }
 }
 

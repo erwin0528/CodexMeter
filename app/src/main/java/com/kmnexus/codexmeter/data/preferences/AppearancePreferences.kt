@@ -2,7 +2,9 @@ package com.kmnexus.codexmeter.data.preferences
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -10,7 +12,6 @@ import com.kmnexus.codexmeter.domain.cat.CatMemory
 import com.kmnexus.codexmeter.domain.cat.CatMemoryStore
 import com.kmnexus.codexmeter.domain.cat.CatSnack
 import java.time.LocalDate
-import kotlinx.coroutines.flow.first
 import com.kmnexus.codexmeter.domain.theme.AppearancePreferenceStore
 import com.kmnexus.codexmeter.domain.theme.CatEffectsLevel
 import com.kmnexus.codexmeter.domain.theme.ThemeMode
@@ -36,27 +37,37 @@ class AppearancePreferences(
     }
 
     // 額度貓的記憶跟外觀設定放同一個檔案：都是「這支手機上的個人化」，量很小
-    override val memory: Flow<CatMemory> = dataStore.data.map { prefs ->
-        CatMemory(
-            totalFeedCount = prefs[Keys.CAT_FEEDS] ?: 0,
-            totalPetCount = prefs[Keys.CAT_PETS] ?: 0,
-            daysVisited = prefs[Keys.CAT_DAYS] ?: 0,
-            lastVisitDate = prefs[Keys.CAT_LAST_VISIT]?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
-            recentLineIds = prefs[Keys.CAT_RECENT]?.split(',')?.filter { it.isNotBlank() }.orEmpty(),
-            snack = CatSnack.fromStorage(prefs[Keys.CAT_SNACK]),
-        )
+    override val memory: Flow<CatMemory> = dataStore.data.map { prefs -> prefs.toCatMemory() }
+
+    // 讀、改、寫放在同一個 edit 裡，碎念跟餵食同時寫入也不會互相蓋掉
+    override suspend fun update(transform: (CatMemory) -> CatMemory) {
+        dataStore.edit { prefs -> prefs.write(transform(prefs.toCatMemory())) }
     }
 
-    override suspend fun update(transform: (CatMemory) -> CatMemory) {
-        val next = transform(memory.first())
-        dataStore.edit { prefs ->
-            prefs[Keys.CAT_FEEDS] = next.totalFeedCount
-            prefs[Keys.CAT_PETS] = next.totalPetCount
-            prefs[Keys.CAT_DAYS] = next.daysVisited
-            next.lastVisitDate?.let { prefs[Keys.CAT_LAST_VISIT] = it.toString() }
-            prefs[Keys.CAT_RECENT] = next.recentLineIds.joinToString(",")
-            prefs[Keys.CAT_SNACK] = next.snack.storageValue
-        }
+    private fun Preferences.toCatMemory() = CatMemory(
+        totalFeedCount = this[Keys.CAT_FEEDS] ?: 0,
+        totalPetCount = this[Keys.CAT_PETS] ?: 0,
+        daysVisited = this[Keys.CAT_DAYS] ?: 0,
+        lastVisitDate = this[Keys.CAT_LAST_VISIT]?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
+        recentLineIds = this[Keys.CAT_RECENT]?.split(',')?.filter { it.isNotBlank() }.orEmpty(),
+        snack = CatSnack.fromStorage(this[Keys.CAT_SNACK]),
+        gingerName = this[Keys.GINGER_NAME].orEmpty(),
+        blackAdopted = this[Keys.BLACK_ADOPTED] ?: false,
+        blackName = this[Keys.BLACK_NAME].orEmpty(),
+        blackAway = this[Keys.BLACK_AWAY] ?: false,
+    )
+
+    private fun MutablePreferences.write(next: CatMemory) {
+        this[Keys.CAT_FEEDS] = next.totalFeedCount
+        this[Keys.CAT_PETS] = next.totalPetCount
+        this[Keys.CAT_DAYS] = next.daysVisited
+        next.lastVisitDate?.let { this[Keys.CAT_LAST_VISIT] = it.toString() }
+        this[Keys.CAT_RECENT] = next.recentLineIds.joinToString(",")
+        this[Keys.CAT_SNACK] = next.snack.storageValue
+        this[Keys.GINGER_NAME] = next.gingerName
+        this[Keys.BLACK_ADOPTED] = next.blackAdopted
+        this[Keys.BLACK_NAME] = next.blackName
+        this[Keys.BLACK_AWAY] = next.blackAway
     }
 
     private object Keys {
@@ -68,6 +79,10 @@ class AppearancePreferences(
         val CAT_LAST_VISIT = stringPreferencesKey("cat_last_visit")
         val CAT_RECENT = stringPreferencesKey("cat_recent_lines")
         val CAT_SNACK = stringPreferencesKey("cat_snack")
+        val GINGER_NAME = stringPreferencesKey("cat_ginger_name")
+        val BLACK_ADOPTED = booleanPreferencesKey("cat_black_adopted")
+        val BLACK_NAME = stringPreferencesKey("cat_black_name")
+        val BLACK_AWAY = booleanPreferencesKey("cat_black_away")
     }
 
     companion object {

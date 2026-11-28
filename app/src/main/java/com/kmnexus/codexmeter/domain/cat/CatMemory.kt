@@ -31,7 +31,17 @@ data class CatMemory(
     /** 最近講過的台詞代號，最新的在最後；用來避免一直講同一句。 */
     val recentLineIds: List<String> = emptyList(),
     val snack: CatSnack = CatSnack.KIBBLE,
+    /** 橘貓的名字；空字串代表用預設名（畫面層依語言顯示）。 */
+    val gingerName: String = "",
+    /** 黑貓收編了沒。沒收編前陽台右邊只會探出一對耳朵。 */
+    val blackAdopted: Boolean = false,
+    val blackName: String = "",
+    /** 讓黑貓去陽台外散步：暫時收起來，名字跟記憶都留著。 */
+    val blackAway: Boolean = false,
 ) {
+    /** 黑貓現在在不在陽台上。 */
+    val blackHome: Boolean get() = blackAdopted && !blackAway
+
     /** 熟悉程度 0～3：開 App 天數或餵食次數達標就升級，不會降。 */
     val level: Int
         get() = when {
@@ -54,6 +64,15 @@ data class CatMemory(
 
     fun switchedSnack(): CatMemory = copy(snack = snack.next())
 
+    fun adoptedBlack(name: String): CatMemory =
+        copy(blackAdopted = true, blackAway = false, blackName = CatName.sanitize(name))
+
+    fun renamedGinger(name: String): CatMemory = copy(gingerName = CatName.sanitize(name))
+
+    fun renamedBlack(name: String): CatMemory = copy(blackName = CatName.sanitize(name))
+
+    fun blackAway(away: Boolean): CatMemory = copy(blackAway = away)
+
     companion object {
         const val RECENT_LIMIT = 8
         const val MAX_LEVEL = 3
@@ -62,6 +81,17 @@ data class CatMemory(
         private const val LEVEL2_DAYS = 10
         private const val LEVEL2_FEEDS = 30
         private const val LEVEL3_FEEDS = 60
+    }
+}
+
+/** 貓名字的規則：去頭尾空白、拿掉換行等控制字元、最多 6 個字（emoji 算一個字）。 */
+object CatName {
+    const val MAX_LENGTH = 6
+
+    fun sanitize(input: String): String {
+        val cleaned = input.filterNot { it.isISOControl() }.trim()
+        val end = cleaned.offsetByCodePoints(0, minOf(MAX_LENGTH, cleaned.codePointCount(0, cleaned.length)))
+        return cleaned.substring(0, end).trim()
     }
 }
 

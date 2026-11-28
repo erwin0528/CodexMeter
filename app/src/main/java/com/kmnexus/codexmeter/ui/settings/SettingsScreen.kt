@@ -318,6 +318,7 @@ fun SettingsScreen(
             onThemeModeSelected = onThemeModeSelected,
             onCatEffectsSelected = onCatEffectsSelected,
         )
+        CatFamilyCard()
         SettingsSectionLabel(R.string.settings_group_persistent_notification)
         PersistentNotificationCard(
             persistentNotification = uiState.persistentNotification,

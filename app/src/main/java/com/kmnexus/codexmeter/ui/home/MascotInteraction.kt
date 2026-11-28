@@ -12,6 +12,7 @@ import androidx.compose.runtime.MutableIntState
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -23,6 +24,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import com.kmnexus.codexmeter.ui.motion.rememberCodexMeterAnimatorsEnabled
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -45,6 +47,10 @@ internal class MascotInteraction(
     var reaction by mutableStateOf(HomeMascotReaction.None)
         private set
     var line by mutableStateOf<HomeMascotLine?>(null)
+        private set
+
+    /** 第幾句話（兩隻貓共用流水號）：台詞列顯示最後開口的那隻。 */
+    var serial by mutableLongStateOf(0L)
         private set
 
     val petCount: Int get() = counters.pets.intValue
@@ -121,6 +127,7 @@ internal class MascotInteraction(
     private fun play(next: HomeMascotReaction, spoken: HomeMascotLine, animation: suspend CoroutineScope.() -> Unit) {
         reaction = next
         line = spoken
+        serial = nextSerial.incrementAndGet()
         resetJob?.cancel()
         resetJob = scope.launch {
             // 系統關掉動畫時只換台詞，不播動作
@@ -133,6 +140,7 @@ internal class MascotInteraction(
     }
 
     private companion object {
+        val nextSerial = AtomicLong(0L)
         const val REACTION_MILLIS = 3_500L
         const val EFFECT_MILLIS = 900
         const val TREAT_MILLIS = 700

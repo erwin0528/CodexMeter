@@ -176,6 +176,7 @@ fun HomeScreen(
                 bowl = uiState.account?.localAccountId?.let { id ->
                     MascotBowlSnapshot(id.value, uiState.account.displayName, mascotState.remainingPercent)
                 },
+                watch = BlackCatWatch.pick(uiState.accountChoices, uiState.account?.localAccountId),
             )
             if (uiState.quotaCards.isNotEmpty()) {
                 HomeQuotaCards(

@@ -86,45 +86,65 @@ internal fun rememberCatWalker(canWalk: Boolean, maxX: Float): CatWalker {
     return walker
 }
 
-/** 舞台的手勢：依點的位置分給貓、碗或空地；左右滑一律算嚕下巴。 */
-@Suppress("LongParameterList") // 每個參數是一種手勢的回呼
+/** 舞台上各種手勢要做的事；哪隻貓被碰到，由 hitTest 決定後傳進來。 */
+@Suppress("LongParameterList") // 純粹是一包手勢回呼，每個手勢一個欄位最好對照
+internal class StageHandlers(
+    val onPet: (StageCat) -> Unit,
+    val onFeed: () -> Unit,
+    val onPurr: (StageCat) -> Unit,
+    val onSwitchSnack: () -> Unit,
+    val onCallTo: (Float) -> Unit,
+    val onPeek: () -> Unit,
+    val chinOf: (StageCat) -> MascotInteraction,
+    val onChinRelease: (StageCat) -> Unit,
+)
+
+/**
+ * 舞台手勢：
+ * 點貓＝摸頭、雙擊貓＝加菜、長按貓＝呼嚕、點碗＝加菜、長按碗＝換點心、
+ * 點空地＝叫橘貓走過去、點右邊探頭的耳朵＝收編黑貓、左右滑＝嚕下巴（從哪隻貓身上開始滑就嚕哪隻）。
+ */
 internal fun Modifier.catStageGestures(
-    interaction: MascotInteraction,
+    key: Any,
     hitTest: PointerInputScope.(Float) -> StageTarget,
-    onPet: () -> Unit,
-    onFeed: () -> Unit,
-    onPurr: () -> Unit,
-    onCallTo: (Float) -> Unit,
-    onChinRelease: () -> Unit,
-    onSwitchSnack: () -> Unit = {},
+    handlers: StageHandlers,
 ): Modifier = this
-    .pointerInput(interaction) {
+    .pointerInput(key) {
         detectTapGestures(
             onTap = { offset ->
                 when (val target = hitTest(offset.x)) {
-                    StageTarget.Cat -> onPet()
-                    StageTarget.Bowl -> onFeed()
-                    is StageTarget.Floor -> onCallTo(target.unitX)
+                    StageTarget.Cat -> handlers.onPet(StageCat.Ginger)
+                    StageTarget.BlackCat -> handlers.onPet(StageCat.Black)
+                    StageTarget.Bowl -> handlers.onFeed()
+                    StageTarget.Peek -> handlers.onPeek()
+                    is StageTarget.Floor -> handlers.onCallTo(target.unitX)
                 }
             },
-            onDoubleTap = { offset -> if (hitTest(offset.x) == StageTarget.Cat) onFeed() },
+            onDoubleTap = { offset ->
+                val target = hitTest(offset.x)
+                if (target == StageTarget.Cat || target == StageTarget.BlackCat) handlers.onFeed()
+            },
             onLongPress = { offset ->
-                // 長按貓：呼嚕；長按碗：換點心
                 when (hitTest(offset.x)) {
-                    StageTarget.Cat -> onPurr()
-                    StageTarget.Bowl -> onSwitchSnack()
-                    is StageTarget.Floor -> Unit
+                    StageTarget.Cat -> handlers.onPurr(StageCat.Ginger)
+                    StageTarget.BlackCat -> handlers.onPurr(StageCat.Black)
+                    StageTarget.Bowl -> handlers.onSwitchSnack()
+                    else -> Unit
                 }
             },
         )
     }
-    .pointerInput(interaction) {
+    .pointerInput(key) {
+        var dragged = StageCat.Ginger
         detectHorizontalDragGestures(
-            onDragEnd = { onChinRelease() },
-            onDragCancel = { onChinRelease() },
+            onDragStart = { offset ->
+                dragged = if (hitTest(offset.x) == StageTarget.BlackCat) StageCat.Black else StageCat.Ginger
+            },
+            onDragEnd = { handlers.onChinRelease(dragged) },
+            onDragCancel = { handlers.onChinRelease(dragged) },
         ) { change, dragAmount ->
             change.consume()
-            interaction.chinDrag(dragAmount / size.width * CHIN_DRAG_SENSITIVITY)
+            handlers.chinOf(dragged).chinDrag(dragAmount / size.width * CHIN_DRAG_SENSITIVITY)
         }
     }
 
