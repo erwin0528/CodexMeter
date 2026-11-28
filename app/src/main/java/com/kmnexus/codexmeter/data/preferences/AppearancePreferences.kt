@@ -7,11 +7,16 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.kmnexus.codexmeter.domain.cat.CatMemory
 import com.kmnexus.codexmeter.domain.cat.CatMemoryStore
+import com.kmnexus.codexmeter.domain.cat.CatPendingEvents
+import com.kmnexus.codexmeter.domain.cat.CatProgress
+import com.kmnexus.codexmeter.domain.cat.Keepsake
 import com.kmnexus.codexmeter.domain.cat.CatSnack
 import java.time.LocalDate
+import com.kmnexus.codexmeter.domain.quota.WorkdayMode
 import com.kmnexus.codexmeter.domain.theme.AppearancePreferenceStore
 import com.kmnexus.codexmeter.domain.theme.CatEffectsLevel
 import com.kmnexus.codexmeter.domain.theme.ThemeMode
@@ -36,6 +41,13 @@ class AppearancePreferences(
         dataStore.edit { it[Keys.CAT_EFFECTS] = level.storageValue }
     }
 
+    override val workdayMode: Flow<WorkdayMode> =
+        dataStore.data.map { prefs -> WorkdayMode.fromStorage(prefs[Keys.WORKDAY_MODE]) }
+
+    override suspend fun setWorkdayMode(mode: WorkdayMode) {
+        dataStore.edit { it[Keys.WORKDAY_MODE] = mode.storageValue }
+    }
+
     // 額度貓的記憶跟外觀設定放同一個檔案：都是「這支手機上的個人化」，量很小
     override val memory: Flow<CatMemory> = dataStore.data.map { prefs -> prefs.toCatMemory() }
 
@@ -55,7 +67,31 @@ class AppearancePreferences(
         blackAdopted = this[Keys.BLACK_ADOPTED] ?: false,
         blackName = this[Keys.BLACK_NAME].orEmpty(),
         blackAway = this[Keys.BLACK_AWAY] ?: false,
+        progress = CatProgress(
+            groomCount = this[Keys.GROOMS] ?: 0,
+            nightBlackCount = this[Keys.NIGHT_BLACK] ?: 0,
+            eveningDays = this[Keys.EVENING_DAYS] ?: 0,
+            lastEveningDate = this[Keys.LAST_EVENING]?.toLocalDateOrNull(),
+            keepsakes = this[Keys.KEEPSAKES]?.split(',')?.mapNotNull(Keepsake::fromStorage)?.toSet().orEmpty(),
+            displayedKeepsake = Keepsake.fromStorage(this[Keys.DISPLAYED_KEEPSAKE]),
+            snackHintShown = this[Keys.SNACK_HINT] ?: false,
+            sundayRecapDate = this[Keys.SUNDAY_RECAP]?.toLocalDateOrNull(),
+        ),
+        events = CatPendingEvents(
+            widgetFedAt = this[Keys.WIDGET_FED_AT],
+            widgetFedUnthanked = this[Keys.WIDGET_FED_UNTHANKED] ?: false,
+            clutchClearAt = this[Keys.CLUTCH_AT],
+            allClearAt = this[Keys.ALL_CLEAR_AT],
+            keepsakeUnlocked = this[Keys.KEEPSAKE_PENDING] ?: false,
+            weeklyUsedAverage = this[Keys.WEEKLY_USED_AVG],
+        ),
     )
+
+    private fun String.toLocalDateOrNull(): LocalDate? = runCatching { LocalDate.parse(this) }.getOrNull()
+
+    private fun <T> MutablePreferences.setOrRemove(key: Preferences.Key<T>, value: T?) {
+        if (value == null) remove(key) else this[key] = value
+    }
 
     private fun MutablePreferences.write(next: CatMemory) {
         this[Keys.CAT_FEEDS] = next.totalFeedCount
@@ -68,11 +104,26 @@ class AppearancePreferences(
         this[Keys.BLACK_ADOPTED] = next.blackAdopted
         this[Keys.BLACK_NAME] = next.blackName
         this[Keys.BLACK_AWAY] = next.blackAway
+        this[Keys.GROOMS] = next.progress.groomCount
+        this[Keys.NIGHT_BLACK] = next.progress.nightBlackCount
+        this[Keys.EVENING_DAYS] = next.progress.eveningDays
+        setOrRemove(Keys.LAST_EVENING, next.progress.lastEveningDate?.toString())
+        this[Keys.KEEPSAKES] = next.progress.keepsakes.joinToString(",") { it.storageValue }
+        setOrRemove(Keys.DISPLAYED_KEEPSAKE, next.progress.displayedKeepsake?.storageValue)
+        this[Keys.SNACK_HINT] = next.progress.snackHintShown
+        setOrRemove(Keys.SUNDAY_RECAP, next.progress.sundayRecapDate?.toString())
+        setOrRemove(Keys.WIDGET_FED_AT, next.events.widgetFedAt)
+        this[Keys.WIDGET_FED_UNTHANKED] = next.events.widgetFedUnthanked
+        setOrRemove(Keys.CLUTCH_AT, next.events.clutchClearAt)
+        setOrRemove(Keys.ALL_CLEAR_AT, next.events.allClearAt)
+        this[Keys.KEEPSAKE_PENDING] = next.events.keepsakeUnlocked
+        setOrRemove(Keys.WEEKLY_USED_AVG, next.events.weeklyUsedAverage)
     }
 
     private object Keys {
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val CAT_EFFECTS = stringPreferencesKey("cat_effects")
+        val WORKDAY_MODE = stringPreferencesKey("workday_mode")
         val CAT_FEEDS = intPreferencesKey("cat_feed_count")
         val CAT_PETS = intPreferencesKey("cat_pet_count")
         val CAT_DAYS = intPreferencesKey("cat_days_visited")
@@ -83,6 +134,20 @@ class AppearancePreferences(
         val BLACK_ADOPTED = booleanPreferencesKey("cat_black_adopted")
         val BLACK_NAME = stringPreferencesKey("cat_black_name")
         val BLACK_AWAY = booleanPreferencesKey("cat_black_away")
+        val GROOMS = intPreferencesKey("cat_groom_count")
+        val NIGHT_BLACK = intPreferencesKey("cat_night_black_count")
+        val EVENING_DAYS = intPreferencesKey("cat_evening_days")
+        val LAST_EVENING = stringPreferencesKey("cat_last_evening")
+        val KEEPSAKES = stringPreferencesKey("cat_keepsakes")
+        val DISPLAYED_KEEPSAKE = stringPreferencesKey("cat_displayed_keepsake")
+        val SNACK_HINT = booleanPreferencesKey("cat_snack_hint_shown")
+        val SUNDAY_RECAP = stringPreferencesKey("cat_sunday_recap")
+        val WIDGET_FED_AT = longPreferencesKey("cat_widget_fed_at")
+        val WIDGET_FED_UNTHANKED = booleanPreferencesKey("cat_widget_fed_unthanked")
+        val CLUTCH_AT = longPreferencesKey("cat_clutch_at")
+        val ALL_CLEAR_AT = longPreferencesKey("cat_all_clear_at")
+        val KEEPSAKE_PENDING = booleanPreferencesKey("cat_keepsake_pending")
+        val WEEKLY_USED_AVG = intPreferencesKey("cat_weekly_used_avg")
     }
 
     companion object {

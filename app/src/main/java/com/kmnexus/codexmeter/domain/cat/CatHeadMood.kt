@@ -23,3 +23,6 @@ enum class CatHeadMood {
         }
     }
 }
+
+/** 會影響小工具／通知貓頭長相的記憶欄位；這些變了才需要重畫。 */
+fun CatMemory.catHeadSignal(): Any = blackHome

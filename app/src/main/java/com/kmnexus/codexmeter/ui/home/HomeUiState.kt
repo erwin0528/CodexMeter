@@ -104,6 +104,10 @@ data class HomeTrendUi(
     @get:StringRes val descriptionResId: Int = R.string.home_trend_placeholder_description,
     @get:StringRes val metricLabelResId: Int = R.string.home_trend_metric_usage,
     val points: List<HomeTrendPointUi> = emptyList(),
+    /** 有週額度時的節奏預測（照這速度重置時會剩多少）；沒有週額度為 null。 */
+    val weeklyForecast: com.kmnexus.codexmeter.domain.quota.WeeklyPaceForecast? = null,
+    /** 這個帳號有沒有週額度：有的話預測列一定佔位（沒資料也顯示「收集中」），高度不跳。 */
+    val hasWeeklyWindow: Boolean = false,
 )
 
 data class HomeTrendPointUi(

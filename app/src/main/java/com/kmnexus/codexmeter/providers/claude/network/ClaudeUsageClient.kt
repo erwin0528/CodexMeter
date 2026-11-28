@@ -38,6 +38,9 @@ class ClaudeUsageClient(private val httpClient: ProviderHttpClient) {
                     diagnosticsDigest = "claude_auth_required_${response.statusCode}",
                 ),
             )
+            QuotaError.RateLimited.HTTP_TOO_MANY_REQUESTS -> Result.Failure(
+                QuotaError.RateLimited(diagnosticsDigest = "claude_rate_limited"),
+            )
             else -> Result.Failure(
                 QuotaError.Network(diagnosticsDigest = "claude_http_${response.statusCode}"),
             )

@@ -45,6 +45,7 @@ import com.kmnexus.codexmeter.CodexMeterApp
 import com.kmnexus.codexmeter.MainActivity
 import com.kmnexus.codexmeter.R
 import com.kmnexus.codexmeter.domain.cat.CatHeadMood
+import com.kmnexus.codexmeter.domain.quota.DataFreshness
 import com.kmnexus.codexmeter.domain.theme.CatEffectsLevel
 import com.kmnexus.codexmeter.ui.cat.drawableRes
 import com.kmnexus.codexmeter.ui.navigation.CodexMeterLaunchDestination
@@ -281,9 +282,12 @@ private fun TitleRow(
 }
 
 @Composable
+@Suppress("LongMethod") // Glance 一列的排版（圓環＋兩行文字）寫在一起比較好對照畫面
 private fun AccountRow(context: Context, row: OverviewRow, now: Instant) {
     val pace = QuotaPaceCalculator.pace(row, now)
     val main = row.main
+    // 超過 2 小時沒更新：數字改灰、節奏標籤換成「舊資料」，提醒先刷新再相信這個數字
+    val stale = DataFreshness.isStale(row.updatedAtEpochMillis?.let(Instant::ofEpochMilli), now)
     Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Image(
             provider = ImageProvider(ringBitmap(context, row, pace, now)),
@@ -312,14 +316,23 @@ private fun AccountRow(context: Context, row: OverviewRow, now: Instant) {
                 } else {
                     Text(
                         text = main.valueText(context),
-                        style = TextStyle(color = paceText(pace, main.tone), fontSize = 20.sp, fontWeight = FontWeight.Bold),
+                        style = TextStyle(
+                            color = if (stale) MutedText else paceText(pace, main.tone),
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.Bold,
+                        ),
                         maxLines = 1,
                     )
-                    paceLabelRes(pace)?.let { label ->
+                    val label = if (stale) R.string.overview_widget_stale else paceLabelRes(pace)
+                    label?.let {
                         Text(
                             text = context.getString(label),
                             style = TextStyle(
-                                color = paceText(pace, main.tone),
+                                color = if (stale) {
+                                    WidgetQuotaTone.Warning.statusAccentProvider()
+                                } else {
+                                    paceText(pace, main.tone)
+                                },
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                             ),

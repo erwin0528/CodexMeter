@@ -57,7 +57,7 @@ class GeminiUsageClient(
             in 200..299 -> decode(response.body, updated)
             // 登出時 Google 會轉址到登入頁；我們不跟隨轉址，直接當成需要重新登入。
             in 300..399, 401, 403 -> authRequired(response.statusCode)
-            429 -> Result.Failure(QuotaError.Network(diagnosticsDigest = "gemini_rate_limited"))
+            429 -> Result.Failure(QuotaError.RateLimited(diagnosticsDigest = "gemini_rate_limited"))
             else -> Result.Failure(QuotaError.Network(diagnosticsDigest = "gemini_http_${response.statusCode}"))
         }
     }

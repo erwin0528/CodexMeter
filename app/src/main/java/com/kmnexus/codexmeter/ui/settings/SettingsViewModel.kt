@@ -152,6 +152,8 @@ data class SettingsAppearanceUi(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val catEffects: com.kmnexus.codexmeter.domain.theme.CatEffectsLevel =
         com.kmnexus.codexmeter.domain.theme.CatEffectsLevel.FULL,
+    val workdayMode: com.kmnexus.codexmeter.domain.quota.WorkdayMode =
+        com.kmnexus.codexmeter.domain.quota.WorkdayMode.DEFAULT,
 )
 
 /** Reschedules the background refresh worker when the interval changes (0 minutes = cancel/manual). */
@@ -563,6 +565,11 @@ class SettingsViewModel(
         viewModelScope.launch { appearancePreferenceStore.setCatEffects(level) }
     }
 
+    fun updateWorkdayMode(mode: com.kmnexus.codexmeter.domain.quota.WorkdayMode) {
+        update { it.copy(appearance = it.appearance.copy(workdayMode = mode)) }
+        viewModelScope.launch { appearancePreferenceStore.setWorkdayMode(mode) }
+    }
+
     fun updateThemeMode(mode: ThemeMode) {
         themeStoreWriteVersion += 1
         update { it.copy(appearance = it.appearance.copy(themeMode = mode)) }
@@ -644,6 +651,9 @@ class SettingsViewModel(
             }
             runCatching { appearancePreferenceStore.catEffects.first() }.onSuccess { level ->
                 update { state -> state.copy(appearance = state.appearance.copy(catEffects = level)) }
+            }
+            runCatching { appearancePreferenceStore.workdayMode.first() }.onSuccess { mode ->
+                update { state -> state.copy(appearance = state.appearance.copy(workdayMode = mode)) }
             }
             val writesCommittedBeforeRead = notificationPreferenceWritesCommitted
             runCatching {

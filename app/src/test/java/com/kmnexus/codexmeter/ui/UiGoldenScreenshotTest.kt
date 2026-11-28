@@ -93,9 +93,12 @@ class UiGoldenScreenshotTest {
                 filePath = "src/test/roborazzi/${name}_${locale.suffix}.png",
                 roborazziComposeOptions = optionsBuilder.build(),
             ) {
-                CodexMeterTheme {
-                    Surface(modifier = Modifier.fillMaxSize()) {
-                        content()
+                // 判斷「資料舊不舊」用固定時間，截圖不會因為哪天跑測試而變灰
+                androidx.compose.runtime.CompositionLocalProvider(LocalNow provides { fixedNow }) {
+                    CodexMeterTheme {
+                        Surface(modifier = Modifier.fillMaxSize()) {
+                            content()
+                        }
                     }
                 }
             }

@@ -216,6 +216,7 @@ fun SettingsRoute(
         onCurrencyTargetSelected = viewModel::updateCurrencyTarget,
         onThemeModeSelected = viewModel::updateThemeMode,
         onCatEffectsSelected = viewModel::updateCatEffects,
+        onWorkdayModeSelected = viewModel::updateWorkdayMode,
         onRetentionSelected = viewModel::updateRetention,
         onClearCurrentHistoryClick = viewModel::requestClearCurrentHistory,
         onClearAllHistoryClick = viewModel::requestClearAllHistory,
@@ -285,6 +286,7 @@ fun SettingsScreen(
     onCurrencyTargetSelected: (String) -> Unit = {},
     onThemeModeSelected: (ThemeMode) -> Unit = {},
     onCatEffectsSelected: (com.kmnexus.codexmeter.domain.theme.CatEffectsLevel) -> Unit = {},
+    onWorkdayModeSelected: (com.kmnexus.codexmeter.domain.quota.WorkdayMode) -> Unit = {},
     onRetentionSelected: (SettingsRetentionOption) -> Unit = {},
     onClearCurrentHistoryClick: () -> Unit = {},
     onClearAllHistoryClick: () -> Unit = {},
@@ -349,6 +351,7 @@ fun SettingsScreen(
                 backgroundRefreshEnabled = uiState.refresh.backgroundRefreshEnabled,
             ),
         )
+        WorkdayModeCard(selected = uiState.appearance.workdayMode, onSelected = onWorkdayModeSelected)
         SettingsSectionLabel(R.string.settings_group_data)
         DataCard(
             data = uiState.data,

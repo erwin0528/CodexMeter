@@ -1,5 +1,6 @@
 package com.kmnexus.codexmeter.ui.home
 
+import com.kmnexus.codexmeter.ui.LocalNow
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -27,6 +28,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.draw.alpha
+import com.kmnexus.codexmeter.domain.quota.DataFreshness
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -78,6 +82,8 @@ fun HomeRoute(
     exchangeRateReader: ExchangeRateReader,
     accountListUseCase: AccountListUseCase = NoopAccountListUseCase,
     defaultAccountSelectUseCase: DefaultAccountSelectUseCase = NoopDefaultAccountSelectUseCase,
+    workdayModeReader: suspend () -> com.kmnexus.codexmeter.domain.quota.WorkdayMode =
+        { com.kmnexus.codexmeter.domain.quota.WorkdayMode.DEFAULT },
     viewModel: HomeViewModel = viewModel(
         factory = HomeViewModel.factory(
             currentQuotaStateLoader = currentQuotaStateLoader,
@@ -88,6 +94,7 @@ fun HomeRoute(
             exchangeRateReader = exchangeRateReader,
             accountListUseCase = accountListUseCase,
             defaultAccountSelectUseCase = defaultAccountSelectUseCase,
+            workdayModeReader = workdayModeReader,
         ),
     ),
     onLoginClick: () -> Unit = {},
@@ -177,11 +184,17 @@ fun HomeScreen(
                     MascotBowlSnapshot(id.value, uiState.account.displayName, mascotState.remainingPercent)
                 },
                 watch = BlackCatWatch.pick(uiState.accountChoices, uiState.account?.localAccountId),
+                stale = DataFreshness.isStale(uiState.refresh.lastSuccessfulRefreshAt, LocalNow.current()),
+                rateLimited = uiState.errorMessageResId == R.string.error_rate_limited,
             )
             if (uiState.quotaCards.isNotEmpty()) {
-                HomeQuotaCards(
-                    quotaCards = uiState.quotaCards,
-                )
+                // 舊資料整塊調淡（只改透明度，不改大小，版面不會跳）
+                val stale = DataFreshness.isStale(uiState.refresh.lastSuccessfulRefreshAt, LocalNow.current())
+                Box(modifier = Modifier.alpha(if (stale) STALE_ALPHA else 1f)) {
+                    HomeQuotaCards(
+                        quotaCards = uiState.quotaCards,
+                    )
+                }
                 var showTrendDetail by rememberSaveable { mutableStateOf(false) }
                 HomeTrendCard(trend = uiState.trend, onClick = { showTrendDetail = true })
                 if (showTrendDetail) {
@@ -231,14 +244,21 @@ private fun HomeHeader(
                     color = MaterialTheme.colorScheme.onBackground,
                 )
                 val lastSuccess = uiState.refresh.lastSuccessfulRefreshAt
+                val now = LocalNow.current()
+                // 超過 2 小時沒更新：改成琥珀色提醒，別讓舊數字被當成現在的額度
+                val stale = DataFreshness.isStale(lastSuccess, now)
                 Text(
-                    text = if (uiState.errorMessageResId == null && lastSuccess != null) {
-                        stringResource(R.string.home_updated_at_format, formattedInstant(lastSuccess))
-                    } else {
-                        stringResource(uiState.statusDescriptionResId)
+                    text = when {
+                        stale && lastSuccess != null -> stringResource(
+                            R.string.home_stale_hint,
+                            DataFreshness.hoursAgo(lastSuccess, now).toInt(),
+                        )
+                        uiState.errorMessageResId == null && lastSuccess != null ->
+                            stringResource(R.string.home_updated_at_format, formattedInstant(lastSuccess))
+                        else -> stringResource(uiState.statusDescriptionResId)
                     },
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = if (stale) CodexMeterTheme.colors.warning else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             if (uiState.contentStatus != HomeContentStatus.Unauthenticated) {
@@ -288,3 +308,5 @@ private fun HomeRefreshIconButton(
         )
     }
 }
+
+private const val STALE_ALPHA = 0.5f

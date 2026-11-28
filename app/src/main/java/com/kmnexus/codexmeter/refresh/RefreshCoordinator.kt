@@ -17,6 +17,7 @@ import com.kmnexus.codexmeter.domain.refresh.RefreshTrigger
 import com.kmnexus.codexmeter.domain.settings.DefaultPrimaryQuotaWindowPreferenceReader
 import com.kmnexus.codexmeter.domain.settings.PrimaryQuotaWindowPreferenceReader
 import java.time.Clock
+import java.time.Duration
 import java.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -125,6 +126,14 @@ class RefreshCoordinator(
         epoch: SnapshotEpoch,
     ): RefreshResult {
         val startedAt = clock.instant()
+        // 被限流（429）後的冷卻期：背景自動刷新直接跳過，不打 API、不記錄新的失敗；
+        // 使用者手動按的刷新照樣送出，讓他自己決定要不要再試一次。
+        if (trigger == RefreshTrigger.Periodic && isCoolingDown(account, startedAt)) {
+            return RefreshResult.Failure(
+                error = QuotaError.RateLimited(diagnosticsDigest = "backoff_skip"),
+                lastKnownGood = snapshotStore.latestFor(account),
+            )
+        }
         return when (val providerResult = provider.refresh(account = account, trigger = trigger)) {
             is ProviderRefreshResult.Success -> recordSuccess(
                 account = account,
@@ -142,6 +151,15 @@ class RefreshCoordinator(
                 epoch = epoch,
             )
         }
+    }
+
+    private suspend fun isCoolingDown(account: ProviderAccount, now: Instant): Boolean {
+        val latest = attemptStore.latestFor(account)
+            ?.takeIf { it.errorCode == QuotaError.RateLimited.RATE_LIMITED_KEY }
+            ?: return false
+        val until = (latest.finishedAt ?: latest.startedAt)
+            .plus(Duration.ofMinutes(QuotaError.RateLimited.BACKOFF_MINUTES))
+        return now.isBefore(until)
     }
 
     private suspend fun recordSuccess(

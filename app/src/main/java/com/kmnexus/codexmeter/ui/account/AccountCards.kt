@@ -1,5 +1,8 @@
 package com.kmnexus.codexmeter.ui.account
 
+import com.kmnexus.codexmeter.ui.LocalNow
+import androidx.compose.ui.draw.alpha
+import com.kmnexus.codexmeter.domain.quota.DataFreshness
 import kotlin.math.roundToInt
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
@@ -152,19 +155,31 @@ internal fun AccountCard(
                     )
                     // 收合狀態也看得到額度：正常帳號把「已連線」換成「5 小時 87% · 7 天 89%」，
                     // 有狀況（需重新登入等）才顯示狀態文字，讓問題比較顯眼。
+                    // 超過 2 小時沒更新：額度那行調淡、更新時間改成琥珀色「建議刷新」
+                    val now = LocalNow.current()
+                    val stale = DataFreshness.isStale(account.lastSuccessfulRefreshAt, now)
                     Text(
                         text = collapsedQuotaLine(account) ?: stringResource(account.statusLabelResId),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.alpha(if (stale) STALE_ALPHA else 1f),
                     )
                     Text(
                         text = account.lastSuccessfulRefreshAt?.let {
-                            stringResource(account.refreshSummaryResId, formattedInstant(it))
+                            if (stale) {
+                                stringResource(R.string.home_stale_hint, DataFreshness.hoursAgo(it, now).toInt())
+                            } else {
+                                stringResource(account.refreshSummaryResId, formattedInstant(it))
+                            }
                         } ?: stringResource(account.refreshSummaryResId),
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = if (stale) {
+                            CodexMeterTheme.colors.warning
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -760,3 +775,5 @@ private const val FULL_PERCENT = 100.0
 
 // 預估會剩不到 5% 就當作剛好用完，不用特別提醒
 private const val MIN_REPORTED_LEFTOVER = 5.0
+
+private const val STALE_ALPHA = 0.5f

@@ -64,6 +64,8 @@ fun AccountRoute(
     refreshAllUseCase: AccountRefreshAllUseCase = NoopAccountRefreshAllUseCase,
     currencyPreferenceReader: CurrencyPreferenceReader = NoopAccountCurrencyPreferenceReader,
     exchangeRateReader: ExchangeRateReader = NoopAccountExchangeRateReader,
+    workdayModeReader: suspend () -> com.kmnexus.codexmeter.domain.quota.WorkdayMode =
+        { com.kmnexus.codexmeter.domain.quota.WorkdayMode.DEFAULT },
     modifier: Modifier = Modifier,
     viewModel: AccountViewModel = viewModel(
         factory = AccountViewModel.factory(
@@ -75,6 +77,7 @@ fun AccountRoute(
             refreshAllUseCase = refreshAllUseCase,
             currencyPreferenceReader = currencyPreferenceReader,
             exchangeRateReader = exchangeRateReader,
+            workdayModeReader = workdayModeReader,
         ),
     ),
     onLoginToCodexClick: () -> Unit = {},

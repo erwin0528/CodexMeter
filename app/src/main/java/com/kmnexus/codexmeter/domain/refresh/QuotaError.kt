@@ -24,4 +24,23 @@ sealed class QuotaError {
         override val retryable: Boolean = true
         override val userActionRequired: Boolean = false
     }
+
+    /**
+     * 對方說「請求太頻繁」（HTTP 429）。不能馬上重試：背景刷新會冷卻 [BACKOFF_MINUTES] 分鐘，
+     * 手動刷新仍然可以試一次。舊的額度數字保留不清掉。
+     */
+    data class RateLimited(
+        override val diagnosticsDigest: String?,
+    ) : QuotaError() {
+        override val safeMessageKey: String = RATE_LIMITED_KEY
+        override val httpStatus: Int? = HTTP_TOO_MANY_REQUESTS
+        override val retryable: Boolean = false
+        override val userActionRequired: Boolean = false
+
+        companion object {
+            const val RATE_LIMITED_KEY = "error_rate_limited"
+            const val HTTP_TOO_MANY_REQUESTS = 429
+            const val BACKOFF_MINUTES = 60L
+        }
+    }
 }

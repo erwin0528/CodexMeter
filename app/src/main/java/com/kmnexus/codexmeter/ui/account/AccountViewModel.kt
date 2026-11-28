@@ -176,8 +176,11 @@ class AccountViewModel(
     private val currencyPreferenceReader: CurrencyPreferenceReader = NoopAccountCurrencyPreferenceReader,
     private val exchangeRateReader: ExchangeRateReader = NoopAccountExchangeRateReader,
     private val clock: java.time.Clock = java.time.Clock.systemDefaultZone(),
+    private val workdayModeReader: suspend () -> com.kmnexus.codexmeter.domain.quota.WorkdayMode =
+        { com.kmnexus.codexmeter.domain.quota.WorkdayMode.DEFAULT },
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(AccountUiState.Empty)
+    private var workdayMode = com.kmnexus.codexmeter.domain.quota.WorkdayMode.DEFAULT
     private var isRefreshing = false
     private var accounts: List<ProviderAccount> = emptyList()
     private var latestQuotaSnapshots: Map<LocalAccountId, QuotaSnapshot> = emptyMap()
@@ -255,6 +258,7 @@ class AccountViewModel(
         targetCurrency = runCatching { currencyPreferenceReader.currencyPreferences().targetCurrency }
             .getOrDefault(CurrencyPreferences.DEFAULT_TARGET_CURRENCY)
         exchangeRates = runCatching { exchangeRateReader.currentRates() }.getOrNull()
+        workdayMode = runCatching { workdayModeReader() }.getOrDefault(workdayMode)
         setAccounts(
             accounts = result.accounts,
             defaultAccountId = result.defaultAccountId,
@@ -434,6 +438,8 @@ class AccountViewModel(
             refreshAllUseCase: AccountRefreshAllUseCase = NoopAccountRefreshAllUseCase,
             currencyPreferenceReader: CurrencyPreferenceReader = NoopAccountCurrencyPreferenceReader,
             exchangeRateReader: ExchangeRateReader = NoopAccountExchangeRateReader,
+            workdayModeReader: suspend () -> com.kmnexus.codexmeter.domain.quota.WorkdayMode =
+                { com.kmnexus.codexmeter.domain.quota.WorkdayMode.DEFAULT },
         ): ViewModelProvider.Factory =
             object : ViewModelProvider.Factory {
                 @Suppress("UNCHECKED_CAST")
@@ -447,6 +453,7 @@ class AccountViewModel(
                         refreshAllUseCase = refreshAllUseCase,
                         currencyPreferenceReader = currencyPreferenceReader,
                         exchangeRateReader = exchangeRateReader,
+                        workdayModeReader = workdayModeReader,
                     ) as T
             }
     }
@@ -605,6 +612,7 @@ class AccountViewModel(
             windowSeconds = WEEK_SECONDS,
             now = clock.instant(),
             zone = clock.zone,
+            activeDays = workdayMode.activeDays,
         )
     }
 

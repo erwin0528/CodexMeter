@@ -341,6 +341,28 @@ class RefreshCoordinatorTest {
     }
 
     @Test
+    fun `after a 429 background refresh cools down but manual refresh still tries`() = runTest {
+        val provider = RecordingRefreshProvider {
+            ProviderRefreshResult.Failure(QuotaError.RateLimited(diagnosticsDigest = "rate"))
+        }
+        val attemptStore = RecordingAttemptStore()
+        val coordinator = coordinator(provider = provider, attemptStore = attemptStore)
+
+        coordinator.refresh(account, RefreshTrigger.Manual)
+        assertEquals(1, provider.callCount)
+
+        // 冷卻期內：背景刷新不打 API、也不多記一筆失敗
+        val skipped = coordinator.refresh(account, RefreshTrigger.Periodic)
+        assertEquals(1, provider.callCount)
+        assertEquals(1, attemptStore.savedAttempts.size)
+        assertTrue(skipped is RefreshResult.Failure && skipped.error is QuotaError.RateLimited)
+
+        // 手動刷新照樣送出
+        coordinator.refresh(account, RefreshTrigger.Manual)
+        assertEquals(2, provider.callCount)
+    }
+
+    @Test
     fun `a single auth failure does not mark the account as needing reauth`() = runTest {
         // Flagging on the first 401 drops the account out of background refresh until the user
         // manually retries, so a provider hiccup reads to them as "the login keeps expiring".

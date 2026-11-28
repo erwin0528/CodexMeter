@@ -116,6 +116,38 @@ internal fun AppearanceCard(
     }
 }
 
+/** 週額度節奏要算哪幾天上班：預設週一～六，連假或加班時可以切。 */
+@Suppress("FunctionNaming") // Compose 元件慣例用大寫開頭
+@Composable
+internal fun WorkdayModeCard(
+    selected: com.kmnexus.codexmeter.domain.quota.WorkdayMode,
+    onSelected: (com.kmnexus.codexmeter.domain.quota.WorkdayMode) -> Unit,
+) {
+    SettingsSurfaceCard {
+        Column(verticalArrangement = Arrangement.spacedBy(CodexMeterSpacing.md)) {
+            Text(
+                text = stringResource(R.string.settings_workday_title),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            SegmentedChoice(
+                options = listOf(
+                    com.kmnexus.codexmeter.domain.quota.WorkdayMode.MON_FRI to R.string.settings_workday_mon_fri,
+                    com.kmnexus.codexmeter.domain.quota.WorkdayMode.MON_SAT to R.string.settings_workday_mon_sat,
+                    com.kmnexus.codexmeter.domain.quota.WorkdayMode.ALL_WEEK to R.string.settings_workday_all,
+                ),
+                selected = selected,
+                onSelected = onSelected,
+            )
+            Text(
+                text = stringResource(R.string.settings_workday_description),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
 @Suppress("FunctionNaming", "LongMethod") // Compose 元件；滑動選取框的動畫與排版寫在一起比較好讀
 @Composable
 private fun <T> SegmentedChoice(

@@ -93,7 +93,10 @@ class HomeViewModel(
     private val exchangeRateReader: ExchangeRateReader = DefaultHomeExchangeRateReader,
     private val accountListUseCase: AccountListUseCase = NoopAccountListUseCase,
     private val defaultAccountSelectUseCase: DefaultAccountSelectUseCase = NoopDefaultAccountSelectUseCase,
+    private val workdayModeReader: suspend () -> com.kmnexus.codexmeter.domain.quota.WorkdayMode =
+        { com.kmnexus.codexmeter.domain.quota.WorkdayMode.DEFAULT },
 ) : ViewModel() {
+    private var workdayMode = com.kmnexus.codexmeter.domain.quota.WorkdayMode.DEFAULT
     private val _uiState = MutableStateFlow(HomeUiState.loading())
     private var currentTrendAccountId: LocalAccountId? = null
     private var currentTrendQuery: HomeTrendQuery? = null
@@ -132,6 +135,7 @@ class HomeViewModel(
         }
         currentStateLoadJob = viewModelScope.launch {
             loadNotificationPreferences()
+            workdayMode = runCatching { workdayModeReader() }.getOrDefault(workdayMode)
             val persistedState = loadPersistedCurrentStateOrNull()
             if (persistedState != null) {
                 updateCurrentQuotaState(state = persistedState, isRefreshing = false)
@@ -289,6 +293,8 @@ class HomeViewModel(
             trend = HomeTrendUi(
                 metricLabelResId = state.trendWindow()?.displayKind.metricLabelResId(),
                 points = trendPointsByAccount[state.account?.localAccountId].orEmpty(),
+                weeklyForecast = weeklyForecastFor(quotaCards),
+                hasWeeklyWindow = quotaCards.any { it.isWeeklyPercentCard() },
             ),
             loading = if (
                 state.status == CurrentQuotaStatus.Loading &&
@@ -497,10 +503,30 @@ class HomeViewModel(
             HomeQuotaStatus.Unavailable -> R.string.home_quota_status_unavailable
         }
 
+    /** 首頁 7 天卡的週預測：跟帳號頁同一套算法，上班日照設定。 */
+    private fun weeklyForecastFor(
+        cards: List<HomeQuotaCardUi>,
+    ): com.kmnexus.codexmeter.domain.quota.WeeklyPaceForecast? {
+        val weekly = cards.firstOrNull { it.isWeeklyPercentCard() && it.usedPercent != null && it.resetAt != null }
+            ?: return null
+        return com.kmnexus.codexmeter.domain.quota.WeeklyUsagePace.forecast(
+            usedPercent = requireNotNull(weekly.usedPercent),
+            resetAt = requireNotNull(weekly.resetAt),
+            windowSeconds = WEEK_SECONDS,
+            now = Instant.now(),
+            zone = java.time.ZoneId.systemDefault(),
+            activeDays = workdayMode.activeDays,
+        )
+    }
+
+    private fun HomeQuotaCardUi.isWeeklyPercentCard(): Boolean =
+        limitWindowSeconds?.toLong() == WEEK_SECONDS && displayKind != QuotaWindowDisplayKind.Balance
+
     private fun String.toErrorMessageResId(): Int =
         when (this) {
             "error_auth_required" -> R.string.error_auth_required
             "error_network" -> R.string.error_network
+            "error_rate_limited" -> R.string.error_rate_limited
             else -> R.string.error_unknown
         }
 
@@ -514,6 +540,8 @@ class HomeViewModel(
             exchangeRateReader: ExchangeRateReader = DefaultHomeExchangeRateReader,
             accountListUseCase: AccountListUseCase = NoopAccountListUseCase,
             defaultAccountSelectUseCase: DefaultAccountSelectUseCase = NoopDefaultAccountSelectUseCase,
+            workdayModeReader: suspend () -> com.kmnexus.codexmeter.domain.quota.WorkdayMode =
+                { com.kmnexus.codexmeter.domain.quota.WorkdayMode.DEFAULT },
         ): ViewModelProvider.Factory =
             object : ViewModelProvider.Factory {
                 @Suppress("UNCHECKED_CAST")
@@ -527,8 +555,12 @@ class HomeViewModel(
                         exchangeRateReader = exchangeRateReader,
                         accountListUseCase = accountListUseCase,
                         defaultAccountSelectUseCase = defaultAccountSelectUseCase,
+                        workdayModeReader = workdayModeReader,
                     ) as T
             }
 
     }
 }
+
+private const val DAYS_PER_WEEK = 7L
+private val WEEK_SECONDS = java.time.Duration.ofDays(DAYS_PER_WEEK).seconds

@@ -147,7 +147,7 @@ jobs:
       - name: Detekt and unit tests
         env:
           GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx3072m -Dfile.encoding=UTF-8"
-        run: ./gradlew detekt :app:testDebugUnitTest --no-daemon --stacktrace
+        run: ./gradlew detekt :app:testDebugUnitTest :app:lintDebug --no-daemon --stacktrace
 
       # ── 9. 解码 keystore ──────────────────────────────────────────────────
       # 注：versionName/versionCode 由 app/build.gradle.kts 直接从 git tag 派生

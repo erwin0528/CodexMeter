@@ -122,6 +122,15 @@ android {
         buildConfig = true
     }
 
+    // CI 的 lint 只把關「用到比 minSdk 31 新的 API」：Android 12 分身機閃退就是這類問題。
+    // 其他 lint 規則先不開，免得一次冒出一堆跟這個目的無關的警告擋住發版。
+    lint {
+        checkOnly += setOf("NewApi", "InlinedApi")
+        fatal += setOf("NewApi")
+        abortOnError = true
+        checkDependencies = false
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

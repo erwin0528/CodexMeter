@@ -38,6 +38,10 @@ data class CatMemory(
     val blackName: String = "",
     /** 讓黑貓去陽台外散步：暫時收起來，名字跟記憶都留著。 */
     val blackAway: Boolean = false,
+    /** 長期養成的累計（紀念品等）。 */
+    val progress: CatProgress = CatProgress(),
+    /** 等著下次開 App 時講的事件（桌面偷餵、壓線清光光…）。 */
+    val events: CatPendingEvents = CatPendingEvents(),
 ) {
     /** 黑貓現在在不在陽台上。 */
     val blackHome: Boolean get() = blackAdopted && !blackAway
@@ -55,9 +59,9 @@ data class CatMemory(
     fun visited(today: LocalDate): CatMemory =
         if (lastVisitDate == today) this else copy(daysVisited = daysVisited + 1, lastVisitDate = today)
 
-    fun fed(): CatMemory = copy(totalFeedCount = totalFeedCount + 1)
+    fun fed(): CatMemory = copy(totalFeedCount = totalFeedCount + 1).withKeepsakes()
 
-    fun petted(): CatMemory = copy(totalPetCount = totalPetCount + 1)
+    fun petted(): CatMemory = copy(totalPetCount = totalPetCount + 1).withKeepsakes()
 
     fun spoke(lineId: String): CatMemory =
         copy(recentLineIds = (recentLineIds - lineId + lineId).takeLast(RECENT_LIMIT))

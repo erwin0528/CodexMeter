@@ -8,6 +8,7 @@ import kotlinx.coroutines.launch
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.rememberCoroutineScope
 import com.kmnexus.codexmeter.domain.cat.CatMemory
+import com.kmnexus.codexmeter.domain.cat.visitedAt
 import com.kmnexus.codexmeter.domain.cat.CatSnack
 import kotlin.math.sin
 import kotlin.math.abs
@@ -153,6 +154,9 @@ internal fun HomeMascotCard(
     bowl: MascotBowlSnapshot? = null,
     now: LocalDateTime = LocalDateTime.now(),
     watch: MascotWatch? = null,
+    /** 資料超過 2 小時沒更新、或被限流：開場會先講這件事。 */
+    stale: Boolean = false,
+    rateLimited: Boolean = false,
 ) {
     val level = LocalCatEffects.current.respecting(rememberCodexMeterAnimatorsEnabled())
     if (level == CatEffectsLevel.HIDDEN) return
@@ -163,7 +167,7 @@ internal fun HomeMascotCard(
     val family = CatFamilyInteractions(ginger, blackResident, blackHome = memory.blackHome)
     val scope = rememberCoroutineScope()
     // 今天第一次看到貓：記一天（同一天開很多次只算一次）
-    LaunchedEffect(memoryStore) { memoryStore.update { it.visited(now.toLocalDate()) } }
+    LaunchedEffect(memoryStore) { memoryStore.update { it.visitedAt(now) } }
     CatIdleChatter(family, memoryStore, state.mood, watch)
     val moodLine = if (state.mood == HomeMascotMood.AteAll && state.refillAt != null) {
         stringResource(R.string.home_mascot_ate_all_refill, formattedInstant(state.refillAt))
@@ -171,7 +175,7 @@ internal fun HomeMascotCard(
         stringResource(state.mood.lineResId)
     }
     val bowlLine = HomeMascotChatter.bowlLine(state, state.resetAt?.let { formattedInstant(it) })
-    MascotAutoTalk(ginger, bowl, now)
+    MascotAutoTalk(family, memoryStore, bowl, CatOpeningContext(java.time.Instant.now(), now, stale, rateLimited))
     val speaking = family.speaking
     val line = speaking?.second?.line?.let { reactionText(it) } ?: moodLine
     val speakerDot = speakerDotColor(family, speaking?.first, CodexMeterTheme.colors.isDark)
@@ -209,6 +213,14 @@ internal fun HomeMascotCard(
     }
 }
 
+/** 把 dp 大小換成 sp，系統字體放大最多只跟到 [MAX_FONT_SCALE] 倍，固定高度的列才不會被撐爆。 */
+@Composable
+private fun cappedSp(sizeDp: Float): androidx.compose.ui.unit.TextUnit {
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val scale = density.fontScale.coerceAtMost(MAX_FONT_SCALE)
+    return with(density) { (sizeDp * scale).dp.toSp() }
+}
+
 /** 點台詞報碗況：橘貓報眼前這碗，黑貓在的話接著報「另一碗」。 */
 private fun CoroutineScope.reportBowls(family: CatFamilyInteractions, bowlLine: HomeMascotLine, watch: MascotWatch?) {
     family.ginger.say(HomeMascotReaction.Bowl, bowlLine)
@@ -232,10 +244,12 @@ private fun speakerDotColor(family: CatFamilyInteractions, speaker: StageCat?, d
 private fun MascotHintRow() {
     Text(
         text = stringResource(R.string.home_mascot_hint),
-        style = MaterialTheme.typography.labelSmall,
+        style = MaterialTheme.typography.labelSmall.copy(
+            fontSize = cappedSp(HINT_TEXT_DP),
+            lineHeight = cappedSp(HINT_TEXT_DP * LINE_HEIGHT_RATIO),
+        ),
         color = CodexMeterTheme.colors.secondary.copy(alpha = 0.7f),
         maxLines = 1,
-        softWrap = false,
         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
         modifier = Modifier.fillMaxWidth().height(HINT_ROW_HEIGHT),
     )
@@ -273,13 +287,19 @@ private fun MascotLineRow(line: String, dot: Color?, onClick: () -> Unit) {
             Canvas(modifier = Modifier.size(SPEAKER_DOT_SIZE)) { drawCircle(dot) }
             Spacer(modifier = Modifier.width(CodexMeterSpacing.xs))
         }
+        // 不能用 softWrap = false：那樣文字會用無限寬排版，「…」不會出現，字直接衝出卡片邊框。
+        // 字級用 dp 換算並限制放大倍率，系統字體調很大時也塞得進 28dp 這一行。
         Text(
             text = line,
-            style = MaterialTheme.typography.titleSmall,
+            style = MaterialTheme.typography.bodyMedium.copy(
+                fontSize = cappedSp(LINE_TEXT_DP),
+                lineHeight = cappedSp(LINE_TEXT_DP * LINE_HEIGHT_RATIO),
+                fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
+            ),
             color = CodexMeterTheme.colors.primary,
             maxLines = 1,
-            softWrap = false,
             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
         )
     }
 }
@@ -385,12 +405,30 @@ private fun CatStage(
 /** 自己開口的時機：第一次出現時打招呼；之後碗變了（切帳號、刷新）就講一句。 */
 @Suppress("FunctionNaming") // Compose 元件慣例用大寫開頭
 @Composable
-private fun MascotAutoTalk(interaction: MascotInteraction, bowl: MascotBowlSnapshot?, now: LocalDateTime) {
+private fun MascotAutoTalk(
+    family: CatFamilyInteractions,
+    store: com.kmnexus.codexmeter.domain.cat.CatMemoryStore,
+    bowl: MascotBowlSnapshot?,
+    opening: CatOpeningContext,
+) {
+    val interaction = family.ginger
     var greeted by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) {
-        if (!greeted) {
-            greeted = true
-            HomeMascotChatter.greetingLine(now)?.let { interaction.say(HomeMascotReaction.Talk, it) }
+        if (greeted) return@LaunchedEffect
+        greeted = true
+        // 有事件（壓線清光、桌面偷餵、資料太舊…）先講事件，沒有才照時段打招呼
+        var plan: CatOpeningPlan? = null
+        store.update { memory ->
+            CatOpening.plan(memory, opening)?.also { plan = it }?.consume?.invoke(memory) ?: memory
+        }
+        val lines = plan?.lines
+        if (lines.isNullOrEmpty()) {
+            HomeMascotChatter.greetingLine(opening.local)?.let { interaction.say(HomeMascotReaction.Talk, it) }
+            return@LaunchedEffect
+        }
+        lines.forEachIndexed { index, (cat, line) ->
+            if (index > 0) delay(DUET_GAP_MILLIS)
+            family.of(cat).say(HomeMascotReaction.Talk, line)
         }
     }
     var lastBowl by remember { mutableStateOf<MascotBowlSnapshot?>(null) }
@@ -820,6 +858,10 @@ internal fun stageTarget(unitX: Float, catX: Float, blackX: Float? = null, peekF
 
 private val LINE_ROW_HEIGHT = 28.dp
 private val SPEAKER_DOT_SIZE = 8.dp
+private const val LINE_TEXT_DP = 13f
+private const val HINT_TEXT_DP = 10.5f
+private const val LINE_HEIGHT_RATIO = 1.25f
+private const val MAX_FONT_SCALE = 1.2f
 private const val BLACK_SLEEP_FROM = 1
 private const val BLACK_SLEEP_UNTIL = 5
 private val BLACK_SLEEP_HOURS = BLACK_SLEEP_FROM..BLACK_SLEEP_UNTIL

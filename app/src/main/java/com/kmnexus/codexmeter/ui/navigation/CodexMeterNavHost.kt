@@ -1,5 +1,6 @@
 package com.kmnexus.codexmeter.ui.navigation
 
+import kotlinx.coroutines.flow.first
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.animateColorAsState
@@ -577,6 +578,7 @@ fun CodexMeterNavHost(
                         exchangeRateReader = exchangeRateReader,
                         accountListUseCase = accountListUseCase,
                         defaultAccountSelectUseCase = defaultAccountSelectUseCase,
+                        workdayModeReader = { appearancePreferenceStore.workdayMode.first() },
                         onLoginClick = { navigateToProviderSelection() },
                     )
                 }
@@ -595,6 +597,7 @@ fun CodexMeterNavHost(
                         refreshAllUseCase = accountRefreshAllUseCase,
                         currencyPreferenceReader = currencyPreferenceReader,
                         exchangeRateReader = exchangeRateReader,
+                        workdayModeReader = { appearancePreferenceStore.workdayMode.first() },
                         onLoginToCodexClick = { navigateToProviderSelection() },
                         onAddAccountClick = { navigateToProviderSelection() },
                         onReloginAccount = { providerId, localAccountId, providerAccountId ->

@@ -204,6 +204,11 @@ class AppContainer private constructor(
     private val currentAccountStore: CurrentQuotaRefreshAccountStore,
     val exchangeRateRefresher: ExchangeRateRefresher,
     val notificationWindowChoicesLoader: NotificationWindowChoicesLoader,
+    /**
+     * 不打 API，把目前已存的額度狀態重新發給常駐通知與小工具。
+     * 設定頁改額度貓特效、收起黑貓時用，讓貓頭立刻跟著變，不用等下一次背景刷新。
+     */
+    val republishCurrentState: suspend () -> Unit = {},
 ) {
     suspend fun activeQuotaRefreshAccounts(): List<ProviderAccount> =
         currentAccountStore.activeAccounts()
@@ -974,6 +979,9 @@ class AppContainer private constructor(
                     currentAccountReader = currentAccountReader,
                     quotaSnapshotDao = database.quotaSnapshotDao(),
                 ),
+                republishCurrentState = {
+                    currentQuotaStatePublisher.publish(currentQuotaStateRepository.loadCurrentState())
+                },
             )
         }
 
