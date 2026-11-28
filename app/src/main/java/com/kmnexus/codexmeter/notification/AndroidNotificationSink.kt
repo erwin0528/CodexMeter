@@ -7,13 +7,20 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import androidx.core.graphics.drawable.toBitmap
 import com.kmnexus.codexmeter.MainActivity
 import com.kmnexus.codexmeter.R
+import com.kmnexus.codexmeter.domain.cat.CatHeadMood
+import com.kmnexus.codexmeter.domain.theme.CatEffectsLevel
+import com.kmnexus.codexmeter.ui.cat.drawableRes
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import com.kmnexus.codexmeter.domain.settings.NotificationPreferenceReader
 import com.kmnexus.codexmeter.ui.navigation.CodexMeterLaunchDestination
 import com.kmnexus.codexmeter.ui.navigation.CodexMeterRoute
@@ -41,6 +48,8 @@ class AndroidNotificationSink(
 class AndroidNotificationRequestOptionsReader(
     context: Context,
     private val notificationPreferenceReader: NotificationPreferenceReader,
+    /** 給了才會在常駐通知放貓頭；只給常駐通知那條路用。 */
+    private val catEffects: Flow<CatEffectsLevel>? = null,
 ) : NotificationRequestOptionsReader {
     private val appContext = context.applicationContext
 
@@ -51,6 +60,9 @@ class AndroidNotificationRequestOptionsReader(
             statusNotificationEnabled = preferences.statusNotificationEnabled,
             quotaAlertsEnabled = preferences.quotaAlertsEnabled,
             accountErrorsEnabled = preferences.accountErrorsEnabled,
+            catHeadEnabled = catEffects?.let { flow ->
+                runCatching { flow.first() }.getOrNull() != CatEffectsLevel.HIDDEN
+            } ?: false,
         )
     }
 
@@ -98,6 +110,7 @@ class AndroidNotificationRenderer(
             .setPriority(request.priority())
 
         request.timeoutAfterMillis?.let(builder::setTimeoutAfter)
+        request.catHead?.let { mood -> catHeadBitmap(mood)?.let(builder::setLargeIcon) }
         request.actions.forEach { action ->
             builder.addAction(
                 R.drawable.ic_notification_status,
@@ -109,6 +122,12 @@ class AndroidNotificationRenderer(
         return builder
             .build()
     }
+
+    /** 向量貓頭轉成通知用的大圖示；轉不出來就不放，不影響通知本身。 */
+    private fun catHeadBitmap(mood: CatHeadMood): Bitmap? = runCatching {
+        val size = appContext.resources.getDimensionPixelSize(android.R.dimen.notification_large_icon_width)
+        ContextCompat.getDrawable(appContext, mood.drawableRes())?.toBitmap(size, size)
+    }.getOrNull()
 
     private fun contentPendingIntent(metadata: NotificationPendingIntentMetadata): PendingIntent {
         val intent = when (metadata.destination) {

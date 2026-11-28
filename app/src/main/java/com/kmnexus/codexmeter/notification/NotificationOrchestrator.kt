@@ -1,5 +1,6 @@
 package com.kmnexus.codexmeter.notification
 
+import com.kmnexus.codexmeter.domain.cat.CatHeadMood
 import android.app.PendingIntent
 import androidx.annotation.StringRes
 import com.kmnexus.codexmeter.R
@@ -14,6 +15,8 @@ data class NotificationRequestOptions(
     val statusNotificationEnabled: Boolean = false,
     val quotaAlertsEnabled: Boolean = true,
     val accountErrorsEnabled: Boolean = true,
+    /** 常駐通知要不要帶靜態貓頭（額度貓特效調成「隱藏」時關掉）。 */
+    val catHeadEnabled: Boolean = false,
 )
 
 data class NotificationText(
@@ -69,6 +72,8 @@ data class NotificationRequest(
     val ongoing: Boolean,
     val actions: List<NotificationAction> = emptyList(),
     val timeoutAfterMillis: Long? = null,
+    /** 通知右邊的靜態貓頭；null 就不放。 */
+    val catHead: CatHeadMood? = null,
 )
 
 class NotificationOrchestrator {
@@ -84,7 +89,7 @@ class NotificationOrchestrator {
 
         return buildList {
             if (options.statusNotificationEnabled) {
-                add(statusRequest(state))
+                add(statusRequest(state, options.catHeadEnabled))
             }
             if (options.quotaAlertsEnabled) {
                 addAll(alertEvents.map(::quotaAlertRequest))
@@ -95,7 +100,7 @@ class NotificationOrchestrator {
         }
     }
 
-    private fun statusRequest(state: CurrentQuotaState): NotificationRequest =
+    private fun statusRequest(state: CurrentQuotaState, catHeadEnabled: Boolean): NotificationRequest =
         NotificationRequest(
             notificationId = STATUS_NOTIFICATION_ID,
             channelId = NotificationChannels.STATUS_CHANNEL_ID,
@@ -103,7 +108,14 @@ class NotificationOrchestrator {
             body = statusBody(state),
             pendingIntent = homePendingIntent(STATUS_PENDING_INTENT_REQUEST_CODE),
             ongoing = true,
+            catHead = if (catHeadEnabled) catHeadFor(state) else null,
         )
+
+    /** 餘額型（只有金額、沒有 %）不畫貓頭。 */
+    private fun catHeadFor(state: CurrentQuotaState): CatHeadMood? =
+        state.primaryWindow
+            ?.takeIf { it.displayKind != QuotaWindowDisplayKind.Balance }
+            ?.let { CatHeadMood.fromRemaining(it.displayPercent) }
 
     /**
      * "<provider>·<account>" so the persistent notification names which connected account it tracks

@@ -98,9 +98,6 @@
     <ID>FunctionNaming:CodexMeterNavHost.kt$@Composable private fun CodexMeterDestination( modifier: Modifier = Modifier, contentPadding: PaddingValues, content: @Composable () -&gt; Unit, )</ID>
     <ID>FunctionNaming:CodexMeterNavHost.kt$@Composable private fun RowScope.CodexMeterBottomBarItem( tab: CodexMeterRoute, selected: Boolean, onClick: () -&gt; Unit, )</ID>
     <ID>FunctionNaming:CodexMeterOverviewWidget.kt$@Composable private fun AccountRow(context: Context, row: OverviewRow, now: Instant)</ID>
-    <ID>FunctionNaming:CodexMeterOverviewWidget.kt$@Composable private fun Header(context: Context, rows: List&lt;OverviewRow&gt;, hiddenCount: Int, now: Instant, refreshing: Boolean)</ID>
-    <ID>FunctionNaming:CodexMeterOverviewWidget.kt$@Composable private fun OverviewContent( context: Context, rows: List&lt;OverviewRow&gt;, heightDp: Float, now: Instant, refreshing: Boolean, )</ID>
-    <ID>FunctionNaming:CodexMeterOverviewWidget.kt$@Composable private fun TitleRow(context: Context, rows: List&lt;OverviewRow&gt;, hiddenCount: Int, now: Instant, refreshing: Boolean)</ID>
     <ID>FunctionNaming:CodexMeterTheme.kt$@Composable fun CodexMeterTheme( themeMode: ThemeMode = ThemeMode.SYSTEM, fontScheme: CodexMeterFontScheme = CodexMeterFontScheme.SystemDefault, content: @Composable () -&gt; Unit, )</ID>
     <ID>FunctionNaming:CodexMeterWidget.kt$@Composable internal fun CodexMeterWidgetContent( context: Context, state: WidgetQuotaState, widgetSize: DpSize, layoutVariant: WidgetLayoutVariant, )</ID>
     <ID>FunctionNaming:CodexMeterWidget.kt$@Composable private fun EmptyFieldsHint(context: Context, modifier: GlanceModifier = GlanceModifier)</ID>

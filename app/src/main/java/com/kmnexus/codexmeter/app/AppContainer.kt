@@ -545,6 +545,7 @@ class AppContainer private constructor(
                             optionsReader = AndroidNotificationRequestOptionsReader(
                                 context = appContext,
                                 notificationPreferenceReader = notificationPreferences,
+                                catEffects = appearancePreferences.catEffects,
                             ),
                             alertThresholdsReader = NotificationPreferenceAlertThresholdsReader(
                                 notificationPreferenceReader = notificationPreferences,

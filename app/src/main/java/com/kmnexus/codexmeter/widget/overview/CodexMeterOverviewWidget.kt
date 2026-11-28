@@ -44,6 +44,9 @@ import androidx.glance.text.TextStyle
 import com.kmnexus.codexmeter.CodexMeterApp
 import com.kmnexus.codexmeter.MainActivity
 import com.kmnexus.codexmeter.R
+import com.kmnexus.codexmeter.domain.cat.CatHeadMood
+import com.kmnexus.codexmeter.domain.theme.CatEffectsLevel
+import com.kmnexus.codexmeter.ui.cat.drawableRes
 import com.kmnexus.codexmeter.ui.navigation.CodexMeterLaunchDestination
 import com.kmnexus.codexmeter.ui.navigation.CodexMeterRoute
 import com.kmnexus.codexmeter.ui.quota.formatProviderBalance
@@ -54,6 +57,7 @@ import com.kmnexus.codexmeter.widget.percentProvider
 import com.kmnexus.codexmeter.widget.statusAccentProvider
 import com.kmnexus.codexmeter.widget.statusLabelResId
 import java.time.Instant
+import kotlinx.coroutines.flow.first
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
@@ -73,13 +77,17 @@ class CodexMeterOverviewWidget : GlanceAppWidget() {
             androidx.glance.appwidget.state.getAppWidgetState(context, stateDefinition, id)[ROWS_KEY] != null
         }.getOrDefault(false)
         if (!hasSnapshot) writeSnapshot(context, id)
+        // 特效調成「隱藏」時，小工具也不畫貓頭；讀不到設定就照常顯示
+        val showCat = runCatching {
+            (context.applicationContext as? CodexMeterApp)?.appearancePreferenceStore?.catEffects?.first()
+        }.getOrNull() != CatEffectsLevel.HIDDEN
 
         provideContent {
             val prefs = currentState<Preferences>()
             val rows = OverviewRowsCodec.decode(prefs[ROWS_KEY]).orEmpty()
             val now = Instant.now()
             val refreshing = OverviewLayout.isRefreshing(prefs[REFRESHING_SINCE_KEY], now)
-            OverviewContent(context, rows, LocalSize.current.height.value, now, refreshing)
+            OverviewContent(context, rows, LocalSize.current.height.value, now, refreshing, showCat)
         }
     }
 
@@ -102,12 +110,14 @@ class CodexMeterOverviewWidget : GlanceAppWidget() {
 }
 
 @Composable
+@Suppress("FunctionNaming", "LongParameterList") // Compose 元件慣例大寫開頭；小工具內容需要的狀態都在參數裡
 private fun OverviewContent(
     context: Context,
     rows: List<OverviewRow>,
     heightDp: Float,
     now: Instant,
     refreshing: Boolean,
+    showCat: Boolean,
 ) {
     val visible = rows.take(OverviewLayout.rowCapacity(heightDp, context.resources.configuration.fontScale))
     val hidden = rows.size - visible.size
@@ -121,7 +131,7 @@ private fun OverviewContent(
             contentScale = ContentScale.FillBounds,
         )
         Column(modifier = GlanceModifier.fillMaxSize().padding(OverviewLayout.PADDING_DP.dp)) {
-            Header(context, rows, hidden, now, refreshing)
+            Header(context, rows, hidden, now, refreshing, showCat)
             if (rows.isEmpty()) {
                 Text(
                     text = context.getString(R.string.overview_widget_empty),
@@ -146,12 +156,22 @@ private fun OverviewContent(
 }
 
 @Composable
-private fun Header(context: Context, rows: List<OverviewRow>, hiddenCount: Int, now: Instant, refreshing: Boolean) {
+@Suppress("FunctionNaming", "LongParameterList") // Compose 元件慣例大寫開頭；標題要的資料都在這，包成物件只是多一層
+private fun Header(
+    context: Context,
+    rows: List<OverviewRow>,
+    hiddenCount: Int,
+    now: Instant,
+    refreshing: Boolean,
+    showCat: Boolean,
+) {
+    // 第二行：「現在最該用哪個」，給想把額度用完的人一眼決定。
+    val pick = UseItAdvisor.recommend(rows, now)
+    // 貓頭看「推薦的那個」帳號；沒有推薦就看第一個帳號
+    val catHead = if (showCat) CatHeadMood.fromRemaining((pick ?: rows.firstOrNull())?.main?.percent) else null
     // 不寫死高度：大字體時推薦那行會被裁掉。
     Column(modifier = GlanceModifier.fillMaxWidth()) {
-        TitleRow(context, rows, hiddenCount, now, refreshing)
-        // 第二行：「現在最該用哪個」，給想把額度用完的人一眼決定。
-        val pick = UseItAdvisor.recommend(rows, now)
+        TitleRow(context, rows, hiddenCount, now, refreshing, catHead)
         if (pick != null) {
             val reset = pick.main?.resetAtEpochMillis?.let { formatReset(context, Instant.ofEpochMilli(it), now) }
             // 膠囊底＋高明度字：放在花俏桌布上也一眼讀得到「現在用哪個」
@@ -193,11 +213,28 @@ private fun PoolSummary(context: Context, pool: GeminiPool, now: Instant) {
 }
 
 @Composable
-private fun TitleRow(context: Context, rows: List<OverviewRow>, hiddenCount: Int, now: Instant, refreshing: Boolean) {
+@Suppress("FunctionNaming", "LongParameterList") // 同上：標題列的資料
+private fun TitleRow(
+    context: Context,
+    rows: List<OverviewRow>,
+    hiddenCount: Int,
+    now: Instant,
+    refreshing: Boolean,
+    catHead: CatHeadMood?,
+) {
     Row(
         modifier = GlanceModifier.fillMaxWidth().height(24.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        // 靜態貓頭：只是一張圖，不跑動畫、不多耗電
+        if (catHead != null) {
+            Image(
+                provider = ImageProvider(catHead.drawableRes()),
+                contentDescription = null,
+                modifier = GlanceModifier.width(20.dp).height(20.dp),
+            )
+            Spacer(modifier = GlanceModifier.width(4.dp))
+        }
         Text(
             text = context.getString(R.string.overview_widget_title),
             style = TextStyle(color = InkText, fontSize = 13.sp, fontWeight = FontWeight.Bold),

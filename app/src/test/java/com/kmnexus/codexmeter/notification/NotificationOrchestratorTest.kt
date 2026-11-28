@@ -259,6 +259,22 @@ class NotificationOrchestratorTest {
     }
 
     @Test
+    fun `status notification carries a cat head only when cat effects allow it`() {
+        fun statusWith(catHeadEnabled: Boolean) = orchestrator.buildRequests(
+            state = state(),
+            options = NotificationRequestOptions(
+                notificationPermissionAvailable = true,
+                statusNotificationEnabled = true,
+                catHeadEnabled = catHeadEnabled,
+            ),
+        ).single { it.channelId == NotificationChannels.STATUS_CHANNEL_ID }
+
+        // 剩 38%：用得剛好，瞇眼笑
+        assertEquals(com.kmnexus.codexmeter.domain.cat.CatHeadMood.Content, statusWith(true).catHead)
+        assertNull(statusWith(false).catHead)
+    }
+
+    @Test
     fun `auth-required account error title names provider and account`() {
         val request = accountErrorRequest(localAccountId = "local-1")
 
