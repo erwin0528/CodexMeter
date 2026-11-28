@@ -16,7 +16,7 @@ data class MascotWatch(val accountName: String, val remainingPercent: Int)
 
 object BlackCatWatch {
     /** 剩這麼多以上才值得黑貓開口。 */
-    const val MIN_REMAINING_PERCENT = 50
+    const val MIN_REMAINING_PERCENT = com.kmnexus.codexmeter.domain.cat.CatHeadChooser.WATCH_MIN_PERCENT
 
     /**
      * 從「其他帳號」裡挑一碗：用得比節奏慢（偏少用）、而且還剩一半以上，剩最多的那個。

@@ -1,6 +1,8 @@
 package com.kmnexus.codexmeter.notification
 
-import com.kmnexus.codexmeter.domain.cat.CatHeadMood
+import com.kmnexus.codexmeter.domain.cat.CatHead
+import com.kmnexus.codexmeter.domain.cat.CatHeadChooser
+import com.kmnexus.codexmeter.domain.cat.CatHeadInputs
 import android.app.PendingIntent
 import androidx.annotation.StringRes
 import com.kmnexus.codexmeter.R
@@ -17,6 +19,8 @@ data class NotificationRequestOptions(
     val accountErrorsEnabled: Boolean = true,
     /** 常駐通知要不要帶靜態貓頭（額度貓特效調成「隱藏」時關掉）。 */
     val catHeadEnabled: Boolean = false,
+    /** 選貓頭用的資料（黑貓在不在、別的帳號有沒有快浪費、剛剛有沒有被偷餵）。 */
+    val catHeadInputs: CatHeadInputs = CatHeadInputs(),
 )
 
 data class NotificationText(
@@ -73,7 +77,7 @@ data class NotificationRequest(
     val actions: List<NotificationAction> = emptyList(),
     val timeoutAfterMillis: Long? = null,
     /** 通知右邊的靜態貓頭；null 就不放。 */
-    val catHead: CatHeadMood? = null,
+    val catHead: CatHead? = null,
 )
 
 class NotificationOrchestrator {
@@ -89,7 +93,7 @@ class NotificationOrchestrator {
 
         return buildList {
             if (options.statusNotificationEnabled) {
-                add(statusRequest(state, options.catHeadEnabled))
+                add(statusRequest(state, options.catHeadInputs.takeIf { options.catHeadEnabled }))
             }
             if (options.quotaAlertsEnabled) {
                 addAll(alertEvents.map(::quotaAlertRequest))
@@ -100,7 +104,7 @@ class NotificationOrchestrator {
         }
     }
 
-    private fun statusRequest(state: CurrentQuotaState, catHeadEnabled: Boolean): NotificationRequest =
+    private fun statusRequest(state: CurrentQuotaState, catHeadInputs: CatHeadInputs?): NotificationRequest =
         NotificationRequest(
             notificationId = STATUS_NOTIFICATION_ID,
             channelId = NotificationChannels.STATUS_CHANNEL_ID,
@@ -108,14 +112,16 @@ class NotificationOrchestrator {
             body = statusBody(state),
             pendingIntent = homePendingIntent(STATUS_PENDING_INTENT_REQUEST_CODE),
             ongoing = true,
-            catHead = if (catHeadEnabled) catHeadFor(state) else null,
+            catHead = catHeadInputs?.let { catHeadFor(state, it) },
         )
 
     /** 餘額型（只有金額、沒有 %）不畫貓頭。 */
-    private fun catHeadFor(state: CurrentQuotaState): CatHeadMood? =
-        state.primaryWindow
+    private fun catHeadFor(state: CurrentQuotaState, inputs: CatHeadInputs): CatHead? {
+        val percent = state.primaryWindow
             ?.takeIf { it.displayKind != QuotaWindowDisplayKind.Balance }
-            ?.let { CatHeadMood.fromRemaining(it.displayPercent) }
+            ?.displayPercent
+        return CatHeadChooser.choose(inputs, state.account?.localAccountId?.value, percent, inputs.capturedAt)
+    }
 
     /**
      * "<provider>·<account>" so the persistent notification names which connected account it tracks

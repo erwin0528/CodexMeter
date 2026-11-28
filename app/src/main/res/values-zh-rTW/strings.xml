@@ -571,4 +571,5 @@
     <string name="home_cat_all_three_clear">三碗全空！收工吃好料</string>
     <string name="home_cat_snack_hint">長按碗可以換小魚乾喔</string>
     <string name="home_cat_bump_avoid">借過一下，別踩到尾巴</string>
+    <string name="overview_widget_feed_cat">點貓頭偷餵</string>
 </resources>

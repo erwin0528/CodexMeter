@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import com.kmnexus.codexmeter.domain.cat.CatHead
 import com.kmnexus.codexmeter.domain.cat.CatHeadMood
 import com.kmnexus.codexmeter.ui.cat.drawableRes
 import androidx.compose.material3.Surface
@@ -45,13 +46,16 @@ class CatGoldenScreenshotTest {
             captureRoboImage(
                 filePath = "src/test/roborazzi/cat_heads.png",
                 roborazziComposeOptions = RoborazziComposeOptions.Builder()
-                    .addOption(RoborazziComposeSizeOption(200, 72))
+                    .addOption(RoborazziComposeSizeOption(460, 72))
                     .build(),
             ) {
                 Row {
-                    CatHeadMood.entries.forEach { mood ->
+                    val heads = CatHeadMood.entries.map { CatHead(it) } +
+                        CatHead(CatHeadMood.Content, fed = true) +
+                        CatHeadMood.entries.map { CatHead(it, black = true) }
+                    heads.forEach { head ->
                         Image(
-                            painter = painterResource(mood.drawableRes()),
+                            painter = painterResource(head.drawableRes()),
                             contentDescription = null,
                             modifier = Modifier.size(64.dp),
                         )

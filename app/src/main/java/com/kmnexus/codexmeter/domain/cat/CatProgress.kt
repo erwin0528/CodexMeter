@@ -138,3 +138,15 @@ fun CatMemory.displayKeepsake(keepsake: Keepsake?): CatMemory =
     } else {
         copy(progress = progress.copy(displayedKeepsake = keepsake))
     }
+
+/** 小工具偷餵冷卻：5 秒內連點只算一次。 */
+const val WIDGET_FEED_COOLDOWN_MILLIS = 5_000L
+
+fun CatMemory.canBeFedFromWidget(nowMillis: Long): Boolean {
+    val last = events.widgetFedAt ?: return true
+    return nowMillis - last >= WIDGET_FEED_COOLDOWN_MILLIS || nowMillis < last
+}
+
+/** 桌面偷餵：算一次餵食，記下時間，等開 App 時道謝。 */
+fun CatMemory.fedFromWidget(nowMillis: Long): CatMemory =
+    fed().let { it.copy(events = it.events.copy(widgetFedAt = nowMillis, widgetFedUnthanked = true)) }

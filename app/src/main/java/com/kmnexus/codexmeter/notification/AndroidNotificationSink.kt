@@ -16,7 +16,8 @@ import androidx.core.content.ContextCompat
 import androidx.core.graphics.drawable.toBitmap
 import com.kmnexus.codexmeter.MainActivity
 import com.kmnexus.codexmeter.R
-import com.kmnexus.codexmeter.domain.cat.CatHeadMood
+import com.kmnexus.codexmeter.domain.cat.CatHead
+import com.kmnexus.codexmeter.domain.cat.CatHeadInputs
 import com.kmnexus.codexmeter.domain.theme.CatEffectsLevel
 import com.kmnexus.codexmeter.ui.cat.drawableRes
 import kotlinx.coroutines.flow.Flow
@@ -50,6 +51,8 @@ class AndroidNotificationRequestOptionsReader(
     private val notificationPreferenceReader: NotificationPreferenceReader,
     /** 給了才會在常駐通知放貓頭；只給常駐通知那條路用。 */
     private val catEffects: Flow<CatEffectsLevel>? = null,
+    /** 選貓頭要的資料（黑貓、別的帳號、偷餵）；讀不到就只畫橘貓。 */
+    private val catHeadInputs: suspend () -> CatHeadInputs = { CatHeadInputs() },
 ) : NotificationRequestOptionsReader {
     private val appContext = context.applicationContext
 
@@ -63,6 +66,11 @@ class AndroidNotificationRequestOptionsReader(
             catHeadEnabled = catEffects?.let { flow ->
                 runCatching { flow.first() }.getOrNull() != CatEffectsLevel.HIDDEN
             } ?: false,
+            catHeadInputs = if (catEffects != null) {
+                runCatching { catHeadInputs() }.getOrDefault(CatHeadInputs())
+            } else {
+                CatHeadInputs()
+            },
         )
     }
 
@@ -124,7 +132,7 @@ class AndroidNotificationRenderer(
     }
 
     /** 向量貓頭轉成通知用的大圖示；轉不出來就不放，不影響通知本身。 */
-    private fun catHeadBitmap(mood: CatHeadMood): Bitmap? = runCatching {
+    private fun catHeadBitmap(mood: CatHead): Bitmap? = runCatching {
         val size = appContext.resources.getDimensionPixelSize(android.R.dimen.notification_large_icon_width)
         ContextCompat.getDrawable(appContext, mood.drawableRes())?.toBitmap(size, size)
     }.getOrNull()

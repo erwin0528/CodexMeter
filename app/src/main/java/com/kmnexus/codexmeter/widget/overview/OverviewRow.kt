@@ -94,6 +94,9 @@ object OverviewRowsCodec {
 /** 版面尺寸計算（dp），抽出來方便單元測試。 */
 object OverviewLayout {
     const val PADDING_DP = 10
+
+    /** 寬度小於這個（約 2 格寬）就改用精簡版。 */
+    const val COMPACT_MAX_WIDTH_DP = 200f
     const val HEADER_HEIGHT_DP = 50
     const val RING_DP = 64
     const val ROW_GAP_DP = 6

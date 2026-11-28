@@ -270,7 +270,8 @@ class NotificationOrchestratorTest {
         ).single { it.channelId == NotificationChannels.STATUS_CHANNEL_ID }
 
         // 剩 38%：用得剛好，瞇眼笑
-        assertEquals(com.kmnexus.codexmeter.domain.cat.CatHeadMood.Content, statusWith(true).catHead)
+        val expected = com.kmnexus.codexmeter.domain.cat.CatHead(com.kmnexus.codexmeter.domain.cat.CatHeadMood.Content)
+        assertEquals(expected, statusWith(true).catHead)
         assertNull(statusWith(false).catHead)
     }
 

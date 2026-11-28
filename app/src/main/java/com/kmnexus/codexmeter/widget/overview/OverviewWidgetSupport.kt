@@ -13,6 +13,8 @@ import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.OutOfQuotaPolicy
 import androidx.work.WorkManager
+import com.kmnexus.codexmeter.domain.cat.canBeFedFromWidget
+import com.kmnexus.codexmeter.domain.cat.fedFromWidget
 import com.kmnexus.codexmeter.domain.quota.CurrentQuotaState
 import com.kmnexus.codexmeter.refresh.CurrentQuotaStatePublisher
 import com.kmnexus.codexmeter.refresh.QuotaRefreshWorker
@@ -55,5 +57,26 @@ class OverviewRefreshAction : ActionCallback {
 
     private companion object {
         const val UNIQUE_WORK_NAME = "overview_widget_refresh"
+    }
+}
+
+/**
+ * 小工具上點貓頭＝桌面偷餵：只改本機記憶（餵食次數＋1、記下時間），不開 App、不打 API。
+ * 5 秒內連點只算一次，免得一直重畫小工具。下次打開 App，貓會道謝。
+ */
+class OverviewFeedCatAction : ActionCallback {
+    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
+        val store = (context.applicationContext as? com.kmnexus.codexmeter.CodexMeterApp)?.catMemoryStore ?: return
+        val now = System.currentTimeMillis()
+        var fed = false
+        store.update { memory ->
+            if (memory.canBeFedFromWidget(now)) {
+                fed = true
+                memory.fedFromWidget(now)
+            } else {
+                memory
+            }
+        }
+        if (fed) CodexMeterOverviewWidget().update(context, glanceId)
     }
 }

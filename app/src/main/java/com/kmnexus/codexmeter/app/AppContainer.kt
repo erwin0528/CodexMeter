@@ -1,5 +1,8 @@
 package com.kmnexus.codexmeter.app
 
+import com.kmnexus.codexmeter.domain.cat.CatMemoryStore
+import com.kmnexus.codexmeter.widget.overview.OverviewCatHead
+import com.kmnexus.codexmeter.widget.overview.toOverviewRow
 import android.content.Context
 import androidx.datastore.preferences.preferencesDataStoreFile
 import androidx.room.Room
@@ -551,6 +554,14 @@ class AppContainer private constructor(
                                 context = appContext,
                                 notificationPreferenceReader = notificationPreferences,
                                 catEffects = appearancePreferences.catEffects,
+                                catHeadInputs = {
+                                    OverviewCatHead.inputs(
+                                        rows = widgetQuotaStateRepository.loadOverview()
+                                            .mapNotNull { it.toOverviewRow() },
+                                        memory = (appearancePreferences as? CatMemoryStore)?.memory?.first(),
+                                        now = clock.instant(),
+                                    )
+                                },
                             ),
                             alertThresholdsReader = NotificationPreferenceAlertThresholdsReader(
                                 notificationPreferenceReader = notificationPreferences,

@@ -571,4 +571,5 @@
     <string name="home_cat_all_three_clear">All bowls cleared!</string>
     <string name="home_cat_snack_hint">Long-press bowl: treats</string>
     <string name="home_cat_bump_avoid">Excuse me, watch the tail</string>
+    <string name="overview_widget_feed_cat">Tap the cat to feed it</string>
 </resources>

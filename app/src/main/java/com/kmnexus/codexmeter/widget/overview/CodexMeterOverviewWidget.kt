@@ -44,7 +44,9 @@ import androidx.glance.text.TextStyle
 import com.kmnexus.codexmeter.CodexMeterApp
 import com.kmnexus.codexmeter.MainActivity
 import com.kmnexus.codexmeter.R
-import com.kmnexus.codexmeter.domain.cat.CatHeadMood
+import com.kmnexus.codexmeter.domain.cat.CatHead
+import com.kmnexus.codexmeter.domain.cat.CatHeadChooser
+import com.kmnexus.codexmeter.domain.cat.CatHeadInputs
 import com.kmnexus.codexmeter.domain.quota.DataFreshness
 import com.kmnexus.codexmeter.domain.theme.CatEffectsLevel
 import com.kmnexus.codexmeter.ui.cat.drawableRes
@@ -79,16 +81,24 @@ class CodexMeterOverviewWidget : GlanceAppWidget() {
         }.getOrDefault(false)
         if (!hasSnapshot) writeSnapshot(context, id)
         // 特效調成「隱藏」時，小工具也不畫貓頭；讀不到設定就照常顯示
-        val showCat = runCatching {
-            (context.applicationContext as? CodexMeterApp)?.appearancePreferenceStore?.catEffects?.first()
-        }.getOrNull() != CatEffectsLevel.HIDDEN
+        val app = context.applicationContext as? CodexMeterApp
+        val showCat = runCatching { app?.appearancePreferenceStore?.catEffects?.first() }
+            .getOrNull() != CatEffectsLevel.HIDDEN
+        val catMemory = if (showCat) runCatching { app?.catMemoryStore?.memory?.first() }.getOrNull() else null
 
         provideContent {
             val prefs = currentState<Preferences>()
             val rows = OverviewRowsCodec.decode(prefs[ROWS_KEY]).orEmpty()
             val now = Instant.now()
             val refreshing = OverviewLayout.isRefreshing(prefs[REFRESHING_SINCE_KEY], now)
-            OverviewContent(context, rows, LocalSize.current.height.value, now, refreshing, showCat)
+            val catInputs = if (showCat) OverviewCatHead.inputs(rows, catMemory, now) else null
+            val size = LocalSize.current
+            if (size.width.value < OverviewLayout.COMPACT_MAX_WIDTH_DP) {
+                // 2×2 精簡版：只放最該用的那個帳號，貓頭只看不能點（空間小，避免誤觸）
+                CompactOverviewContent(context, rows, now, refreshing, catInputs)
+            } else {
+                OverviewContent(context, rows, size.height.value, now, refreshing, catInputs)
+            }
         }
     }
 
@@ -112,13 +122,13 @@ class CodexMeterOverviewWidget : GlanceAppWidget() {
 
 @Composable
 @Suppress("FunctionNaming", "LongParameterList") // Compose 元件慣例大寫開頭；小工具內容需要的狀態都在參數裡
-private fun OverviewContent(
+internal fun OverviewContent(
     context: Context,
     rows: List<OverviewRow>,
     heightDp: Float,
     now: Instant,
     refreshing: Boolean,
-    showCat: Boolean,
+    catInputs: CatHeadInputs?,
 ) {
     val visible = rows.take(OverviewLayout.rowCapacity(heightDp, context.resources.configuration.fontScale))
     val hidden = rows.size - visible.size
@@ -132,7 +142,7 @@ private fun OverviewContent(
             contentScale = ContentScale.FillBounds,
         )
         Column(modifier = GlanceModifier.fillMaxSize().padding(OverviewLayout.PADDING_DP.dp)) {
-            Header(context, rows, hidden, now, refreshing, showCat)
+            Header(context, rows, hidden, now, refreshing, catInputs)
             if (rows.isEmpty()) {
                 Text(
                     text = context.getString(R.string.overview_widget_empty),
@@ -164,12 +174,11 @@ private fun Header(
     hiddenCount: Int,
     now: Instant,
     refreshing: Boolean,
-    showCat: Boolean,
+    catInputs: CatHeadInputs?,
 ) {
     // 第二行：「現在最該用哪個」，給想把額度用完的人一眼決定。
     val pick = UseItAdvisor.recommend(rows, now)
-    // 貓頭看「推薦的那個」帳號；沒有推薦就看第一個帳號
-    val catHead = if (showCat) CatHeadMood.fromRemaining((pick ?: rows.firstOrNull())?.main?.percent) else null
+    val catHead = widgetCatHead(rows, pick, catInputs, now)
     // 不寫死高度：大字體時推薦那行會被裁掉。
     Column(modifier = GlanceModifier.fillMaxWidth()) {
         TitleRow(context, rows, hiddenCount, now, refreshing, catHead)
@@ -221,20 +230,25 @@ private fun TitleRow(
     hiddenCount: Int,
     now: Instant,
     refreshing: Boolean,
-    catHead: CatHeadMood?,
+    catHead: CatHead?,
 ) {
     Row(
         modifier = GlanceModifier.fillMaxWidth().height(24.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // 靜態貓頭：只是一張圖，不跑動畫、不多耗電
+        // 靜態貓頭：只是一張圖，不跑動畫、不多耗電。點貓頭＝桌面偷餵（不開 App）
         if (catHead != null) {
-            Image(
-                provider = ImageProvider(catHead.drawableRes()),
-                contentDescription = null,
-                modifier = GlanceModifier.width(20.dp).height(20.dp),
-            )
-            Spacer(modifier = GlanceModifier.width(4.dp))
+            Box(
+                modifier = GlanceModifier.width(32.dp).height(24.dp)
+                    .clickable(actionRunCallback<OverviewFeedCatAction>()),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                Image(
+                    provider = ImageProvider(catHead.drawableRes()),
+                    contentDescription = context.getString(R.string.overview_widget_feed_cat),
+                    modifier = GlanceModifier.width(22.dp).height(22.dp),
+                )
+            }
         }
         Text(
             text = context.getString(R.string.overview_widget_title),
@@ -354,7 +368,7 @@ private fun AccountRow(context: Context, row: OverviewRow, now: Instant) {
 }
 
 /** 第二行：「18:26 重置 · 7d 89%」；資料可能過期時補狀態，避免把舊數字當現在。 */
-private fun cellDetail(context: Context, row: OverviewRow, now: Instant): String {
+internal fun cellDetail(context: Context, row: OverviewRow, now: Instant): String {
     val main = row.main ?: return ""
     val parts = buildList {
         main.resetAtEpochMillis?.let {
@@ -376,7 +390,7 @@ private fun cellDetail(context: Context, row: OverviewRow, now: Instant): String
     return parts.joinToString(" · ")
 }
 
-private fun ringBitmap(context: Context, row: OverviewRow, pace: QuotaPace, now: Instant): android.graphics.Bitmap {
+internal fun ringBitmap(context: Context, row: OverviewRow, pace: QuotaPace, now: Instant): android.graphics.Bitmap {
     val main = row.main
     val night = (context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
         android.content.res.Configuration.UI_MODE_NIGHT_YES
@@ -403,7 +417,7 @@ private fun paceRingColor(pace: QuotaPace): Int = when (pace) {
     QuotaPace.Unknown -> 0xFF888780.toInt()
 }
 
-private fun paceText(pace: QuotaPace, fallback: WidgetQuotaTone) = when (pace) {
+internal fun paceText(pace: QuotaPace, fallback: WidgetQuotaTone) = when (pace) {
     QuotaPace.UnderUsing -> ColorProvider(day = Color(0xFF185FA5), night = Color(BRIGHT_SKY_BLUE))
     QuotaPace.OnTrack -> ColorProvider(day = Color(0xFF0F6E56), night = Color(0xFF5DCAA5))
     QuotaPace.OverUsing -> ColorProvider(day = Color(0xFF854F0B), night = Color(0xFFEF9F27))
@@ -411,7 +425,7 @@ private fun paceText(pace: QuotaPace, fallback: WidgetQuotaTone) = when (pace) {
     QuotaPace.Unknown -> fallback.percentProvider()
 }
 
-private fun paceLabelRes(pace: QuotaPace): Int? = when (pace) {
+internal fun paceLabelRes(pace: QuotaPace): Int? = when (pace) {
     QuotaPace.UnderUsing -> R.string.overview_pace_under
     QuotaPace.OnTrack -> R.string.overview_pace_on_track
     QuotaPace.OverUsing -> R.string.overview_pace_over
@@ -426,7 +440,7 @@ internal fun compactLabel(label: String): String =
         ?.let { label.removeSuffix(it).trim() }
         ?: label
 
-private fun statusLabelFor(row: OverviewRow): Int =
+internal fun statusLabelFor(row: OverviewRow): Int =
     // 狀態正常卻沒有任何可顯示的額度時，明講「尚無額度資料」，不要顯示「正常」。
     if (row.status == WidgetQuotaStatus.Fresh && row.main == null) R.string.widget_status_no_data
     else com.kmnexus.codexmeter.widget.WidgetQuotaState(
@@ -439,7 +453,7 @@ private fun statusLabelFor(row: OverviewRow): Int =
         clickTarget = com.kmnexus.codexmeter.widget.WidgetClickTarget.Home,
     ).statusLabelResId()
 
-private fun OverviewField.valueText(context: Context): String =
+internal fun OverviewField.valueText(context: Context): String =
     if (isBalance) {
         formatProviderBalance(balanceAmount, balanceCurrency) ?: context.getString(R.string.widget_percent_unavailable)
     } else {
@@ -447,7 +461,7 @@ private fun OverviewField.valueText(context: Context): String =
             ?: context.getString(R.string.widget_percent_unavailable)
     }
 
-private fun formatReset(context: Context, reset: Instant, now: Instant): String {
+internal fun formatReset(context: Context, reset: Instant, now: Instant): String {
     val locale = context.resources.configuration.locales[0]
     val zone = ZoneId.systemDefault()
     val skeleton = if (isSameLocalDay(reset, now, zone)) "Hm" else "MdHm"
@@ -455,14 +469,14 @@ private fun formatReset(context: Context, reset: Instant, now: Instant): String 
     return DateTimeFormatter.ofPattern(pattern, locale).withZone(zone).format(reset)
 }
 
-private fun launchIntent(context: Context): Intent =
+internal fun launchIntent(context: Context): Intent =
     Intent(context, MainActivity::class.java).apply {
         flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
         putExtra(CodexMeterRoute.EXTRA_LAUNCH_DESTINATION, CodexMeterLaunchDestination.Home.value)
     }
 
 // 與單帳號小工具同一組配色（淺色／深色），兩種小工具並排時看起來是同一套。
-private val InkText = ColorProvider(day = Color(0xFF151821), night = Color(0xFFFFFFFF))
+internal val InkText = ColorProvider(day = Color(0xFF151821), night = Color(0xFFFFFFFF))
 // 「現在用」膠囊：淺色模式淡藍底深藍字，深色模式黑色半透明底＋淺冰藍字
 private const val DEEP_BLUE = 0xFF185FA5
 private const val DEEP_BLUE_TINT = 0x1F185FA5
@@ -471,4 +485,17 @@ private const val ICE_BLUE = 0xFFB8E3FF
 private const val BRIGHT_SKY_BLUE = 0xFF8FD3FF
 private val RecommendPillBackground = ColorProvider(day = Color(DEEP_BLUE_TINT), night = Color(SHADE_40))
 private val RecommendPillText = ColorProvider(day = Color(DEEP_BLUE), night = Color(ICE_BLUE))
-private val MutedText = ColorProvider(day = Color(0x8C151821), night = Color(0xE6FFFFFF))
+internal val MutedText = ColorProvider(day = Color(0x8C151821), night = Color(0xE6FFFFFF))
+
+/** 小工具的貓頭：看「推薦的那個」帳號，沒有推薦就看第一個；黑貓在家時可能換黑貓提醒別的帳號。 */
+internal fun widgetCatHead(
+    rows: List<OverviewRow>,
+    pick: OverviewRow?,
+    inputs: CatHeadInputs?,
+    now: Instant,
+): CatHead? {
+    inputs ?: return null
+    val focus = pick ?: rows.firstOrNull()
+    val percent = focus?.main?.takeIf { !it.isBalance }?.percent
+    return CatHeadChooser.choose(inputs, focus?.localAccountId, percent, now)
+}
