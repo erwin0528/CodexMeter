@@ -1,6 +1,11 @@
 package com.kmnexus.codexmeter.domain.refresh
 
 sealed class QuotaError {
+    companion object {
+        /** 對方網頁／回應格式變了，解析不出來（多半要等 App 更新）。 */
+        const val PROVIDER_CHANGED_KEY = "error_provider_changed"
+    }
+
     abstract val safeMessageKey: String
     abstract val httpStatus: Int?
     abstract val diagnosticsDigest: String?

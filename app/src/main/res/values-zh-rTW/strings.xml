@@ -593,4 +593,8 @@
     <string name="settings_cat_keepsakes_title">陽台紀念品</string>
     <string name="settings_cat_keepsakes_hint">點已解鎖的紀念品擺上陽台，再點一次收起來。不用每天來，達標就會一直留著。</string>
     <string name="settings_cat_roam">在帳號、設定頁也出來散步</string>
+    <string name="account_waste_title">本週預估會浪費</string>
+    <string name="account_waste_value">約剩 %1$d%%</string>
+    <string name="account_waste_hint">照目前速度推算週額度重置時還會剩多少；排越前面越該先用。</string>
+    <string name="error_provider_changed">對方網頁格式變了，暫時讀不到；先顯示最近資料，等 App 更新。</string>
 </resources>

@@ -67,7 +67,13 @@ class GeminiUsageClient(
             is GeminiUsageDecoder.Decoded.Usage -> Result.Success(decoded.usage, session)
             GeminiUsageDecoder.Decoded.SignedOut -> authRequired(httpStatus = null)
             GeminiUsageDecoder.Decoded.Invalid ->
-                Result.Failure(QuotaError.Network(diagnosticsDigest = "gemini_response_changed"))
+                // Google 網頁格式變了：跟網路斷線分開講，使用者才知道要等 App 更新，不是自己的網路問題
+                Result.Failure(
+                    QuotaError.Network(
+                        diagnosticsDigest = "gemini_response_changed",
+                        safeMessageKey = QuotaError.PROVIDER_CHANGED_KEY,
+                    ),
+                )
         }
 
     private suspend fun rotate(session: GeminiSessionPayload): GeminiSessionPayload {

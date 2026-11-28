@@ -527,6 +527,7 @@ class HomeViewModel(
             "error_auth_required" -> R.string.error_auth_required
             "error_network" -> R.string.error_network
             "error_rate_limited" -> R.string.error_rate_limited
+            "error_provider_changed" -> R.string.error_provider_changed
             else -> R.string.error_unknown
         }
 

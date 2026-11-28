@@ -593,4 +593,8 @@
     <string name="settings_cat_keepsakes_title">Terrace keepsakes</string>
     <string name="settings_cat_keepsakes_hint">Tap an unlocked keepsake to place it on the terrace; tap again to put it away. No daily chores—once earned, it stays.</string>
     <string name="settings_cat_roam">Wander on Account &amp; Settings too</string>
+    <string name="account_waste_title">Likely to go unused this week</string>
+    <string name="account_waste_value">~%1$d%% left</string>
+    <string name="account_waste_hint">Projected weekly leftover at the current pace; use the top ones first.</string>
+    <string name="error_provider_changed">The provider\'s page changed and can\'t be read yet; showing latest data until an app update.</string>
 </resources>

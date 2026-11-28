@@ -169,6 +169,7 @@ fun AccountScreen(
         verticalArrangement = Arrangement.spacedBy(CodexMeterSpacing.lg),
     ) {
         AccountHeader(onAddAccountClick = onAddAccountClick)
+        AccountWasteCard(ranking = AccountWasteRanking.from(uiState.accounts))
 
         uiState.defaultAccount?.let {
             SectionLabel(R.string.account_default_section)
