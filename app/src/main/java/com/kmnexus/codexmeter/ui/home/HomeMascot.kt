@@ -351,10 +351,10 @@ private fun QuotaCat(
     facingLeft: Boolean,
     snack: CatSnack,
     modifier: Modifier = Modifier,
+    coat: CatCoat = CatCoat.Ginger,
 ) {
     val colors = CodexMeterTheme.colors
     val ink = colors.primary
-    val bodyFill = colors.surface.copy(alpha = 0.55f)
     val targetFoodColor = when (mood) {
         HomeMascotMood.Hungry -> colors.accent
         HomeMascotMood.Relaxed -> colors.success
@@ -381,12 +381,11 @@ private fun QuotaCat(
                 // 往左走就把貓左右翻過來
                 scale(if (facingLeft) -1f else 1f, 1f, pivot = Offset(CAT_CENTER_UNITS, 0f)) {
                     translate(top = -HOP_HEIGHT * interaction.hop - walkBob) {
-                        drawTail(ink, stroke, swing = motion.tail.value * if (purring) PURR_TAIL_SWING else 1f)
-                        drawBody(ink, bodyFill, stroke)
+                        drawTail(coat, swing = motion.tail.value * if (purring) PURR_TAIL_SWING else 1f)
+                        drawBody(coat, stroke)
                         drawHead(
                             mood,
-                            ink,
-                            bodyFill,
+                            coat,
                             stroke,
                             blink = if (idleAsleep) 0f else motion.blink.value,
                             // 呼嚕、嚕下巴時瞇眼
@@ -403,22 +402,22 @@ private fun QuotaCat(
                 drawTreat(foodColor, ink, fall = interaction.effect, snack = snack)
             }
             // 拍碗、冒泡、星星這些心情動作都是坐在碗邊才做的；貓走開時先不畫
-            if (x < AT_HOME_UNITS) drawMoodDecoration(mood, motion, ink, bodyFill, foodColor)
+            if (x < AT_HOME_UNITS) drawMoodDecoration(mood, motion, ink, coat, foodColor)
         }
     }
 }
 
-private fun DrawScope.drawTail(ink: Color, stroke: Stroke, swing: Float) {
+private fun DrawScope.drawTail(coat: CatCoat, swing: Float) {
     rotate(degrees = swing * 12f, pivot = Offset(26f, 56f)) {
         val tail = Path().apply {
             moveTo(26f, 56f)
             cubicTo(36f, 58f, 38f, 48f, 33f, 44f)
         }
-        drawPath(tail, ink, style = stroke)
+        drawCoatTail(tail, coat)
     }
 }
 
-private fun DrawScope.drawBody(ink: Color, fill: Color, stroke: Stroke) {
+private fun DrawScope.drawBody(coat: CatCoat, stroke: Stroke) {
     val body = Path().apply {
         moveTo(9f, 58f)
         cubicTo(7f, 46f, 11f, 34f, 17f, 33f)
@@ -426,14 +425,14 @@ private fun DrawScope.drawBody(ink: Color, fill: Color, stroke: Stroke) {
         cubicTo(29f, 34f, 32f, 46f, 30f, 58f)
         close()
     }
-    drawPath(body, fill)
-    drawPath(body, ink, style = stroke)
+    drawPath(body, coat.fur)
+    drawBellyPatch(body, coat)
+    drawPath(body, coat.outline, style = stroke)
 }
 
 private fun DrawScope.drawHead(
     mood: HomeMascotMood,
-    ink: Color,
-    fill: Color,
+    coat: CatCoat,
     stroke: Stroke,
     blink: Float,
     squint: Boolean = false,
@@ -452,23 +451,25 @@ private fun DrawScope.drawHead(
             cubicTo(27f, 34f, 13f, 34f, 10f, 30f)
             close()
         }
-        drawPath(head, fill)
+        val ink = coat.outline
+        drawPath(head, coat.fur)
+        drawFaceDetails(head, coat)
         drawPath(head, ink, style = stroke)
         val happy = squint || mood == HomeMascotMood.Relaxed || mood == HomeMascotMood.AteAll
         if (happy) {
             // 瞇眼：向上彎的弧線
-            drawArc(ink, 180f, 180f, false, Offset(14f, 23f), Size(4f, 3f), style = stroke)
-            drawArc(ink, 180f, 180f, false, Offset(22f, 23f), Size(4f, 3f), style = stroke)
+            drawArc(coat.eye, 180f, 180f, false, Offset(14f, 23f), Size(4f, 3f), style = stroke)
+            drawArc(coat.eye, 180f, 180f, false, Offset(22f, 23f), Size(4f, 3f), style = stroke)
         } else {
             // blink 0 = 睡著閉眼（只剩一條線）
             val eyeHeight = 3f * blink.coerceIn(0.1f, 1f)
-            drawOval(ink, Offset(15f, 25.5f - eyeHeight / 2), Size(2.4f, eyeHeight))
-            drawOval(ink, Offset(22.6f, 25.5f - eyeHeight / 2), Size(2.4f, eyeHeight))
+            drawOval(coat.eye, Offset(15f, 25.5f - eyeHeight / 2), Size(2.4f, eyeHeight))
+            drawOval(coat.eye, Offset(22.6f, 25.5f - eyeHeight / 2), Size(2.4f, eyeHeight))
         }
         // 小鼻子
-        drawCircle(ink, radius = 0.8f, center = Offset(20f, 28.5f))
+        drawCircle(coat.nose, radius = 0.9f, center = Offset(20f, 28.5f))
     }
-    if (mood == HomeMascotMood.Locked) drawQuestionMark(ink, stroke)
+    if (mood == HomeMascotMood.Locked) drawQuestionMark(coat.outline, stroke)
 }
 
 private fun DrawScope.drawBowl(mood: HomeMascotMood, fill: Float, ink: Color, food: Color, stroke: Stroke) {
@@ -497,10 +498,10 @@ private fun DrawScope.drawBowl(mood: HomeMascotMood, fill: Float, ink: Color, fo
     }
 }
 
-private fun DrawScope.drawPaw(ink: Color, fill: Color, stroke: Stroke, reach: Float) {
+private fun DrawScope.drawPaw(outline: Color, fill: Color, stroke: Stroke, reach: Float) {
     val center = Offset(31f + 4f * reach, 50f - 2f * reach)
     drawCircle(fill, radius = 2.6f, center = center)
-    drawCircle(ink, radius = 2.6f, center = center, style = stroke)
+    drawCircle(outline, radius = 2.6f, center = center, style = stroke)
 }
 
 private fun DrawScope.drawBubble(ink: Color, grow: Float) {
@@ -587,11 +588,11 @@ private fun DrawScope.drawMoodDecoration(
     mood: HomeMascotMood,
     motion: CatMotion,
     ink: Color,
-    bodyFill: Color,
+    coat: CatCoat,
     food: Color,
 ) {
     when (mood) {
-        HomeMascotMood.Hungry -> drawPaw(ink, bodyFill, pawStroke, reach = motion.bob.value)
+        HomeMascotMood.Hungry -> drawPaw(coat.outline, coat.fur, pawStroke, reach = motion.bob.value)
         HomeMascotMood.Stuffed -> drawBubble(ink, grow = motion.bob.value)
         HomeMascotMood.AteAll -> drawSparkles(food, twinkle = motion.tail.value)
         else -> Unit
