@@ -572,4 +572,24 @@
     <string name="home_cat_snack_hint">Long-press bowl: treats</string>
     <string name="home_cat_bump_avoid">Excuse me, watch the tail</string>
     <string name="overview_widget_feed_cat">Tap the cat to feed it</string>
+    <string name="keepsake_gold_rim">Gold rim</string>
+    <string name="keepsake_box">Little box</string>
+    <string name="keepsake_fish_can">Fish can</string>
+    <string name="keepsake_yarn">Yarn ball</string>
+    <string name="keepsake_cushion">Twin cushion</string>
+    <string name="keepsake_moon">Night moon</string>
+    <string name="keepsake_helmet">Hard hat charm</string>
+    <string name="keepsake_badge">Old pals badge</string>
+    <string name="keepsake_gold_rim_how">Clear a bowl right before reset</string>
+    <string name="keepsake_box_how">All bowls under 20% in a day</string>
+    <string name="keepsake_fish_can_how">Feed 30 times</string>
+    <string name="keepsake_yarn_how">Pet 50 times</string>
+    <string name="keepsake_cushion_how">Cats groom 10 times</string>
+    <string name="keepsake_moon_how">Play with the black cat at night 5×</string>
+    <string name="keepsake_helmet_how">Open after work on 14 days</string>
+    <string name="keepsake_badge_how">Open the app on 30 days</string>
+    <string name="settings_cat_keepsakes">Terrace keepsakes (%1$d/8)</string>
+    <string name="settings_cat_keepsakes_open">View</string>
+    <string name="settings_cat_keepsakes_title">Terrace keepsakes</string>
+    <string name="settings_cat_keepsakes_hint">Tap an unlocked keepsake to place it on the terrace; tap again to put it away. No daily chores—once earned, it stays.</string>
 </resources>

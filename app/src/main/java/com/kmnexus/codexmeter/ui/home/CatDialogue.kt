@@ -3,6 +3,7 @@ package com.kmnexus.codexmeter.ui.home
 import com.kmnexus.codexmeter.R
 import com.kmnexus.codexmeter.domain.cat.CatMemory
 import com.kmnexus.codexmeter.domain.cat.CatSnack
+import com.kmnexus.codexmeter.domain.cat.Season
 import java.time.LocalDateTime
 import java.time.LocalTime
 import kotlin.random.Random
@@ -52,9 +53,19 @@ object CatDialogue {
         if (memory.level >= 1) {
             add(CatLine("level1", HomeMascotLine(R.string.home_cat_level1, listOf(memory.daysVisited))))
         }
+        seasonLine(memory, now)?.let(::add)
         if (memory.level >= 2) add(line("level2", R.string.home_cat_level2))
         if (memory.level >= LEVEL_3) add(line("level3", R.string.home_cat_level3))
     }
+
+    /** 季節閒聊；冬天那句是兩隻擠在一起，黑貓在家才講。 */
+    private fun seasonLine(memory: CatMemory, now: LocalDateTime): CatLine? =
+        when (Season.of(now.month)) {
+            Season.Spring -> line("season_spring", R.string.home_cat_season_spring)
+            Season.Summer -> line("season_summer", R.string.home_cat_season_summer)
+            Season.Autumn -> line("season_autumn", R.string.home_cat_season_autumn)
+            Season.Winter -> line("season_winter", R.string.home_cat_season_winter).takeIf { memory.blackHome }
+        }
 
     /** 自己碎念要講哪句：優先挑最近沒講過的。 */
     fun pickIdle(memory: CatMemory, mood: HomeMascotMood, now: LocalDateTime, random: Random): CatLine {

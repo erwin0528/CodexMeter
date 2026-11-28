@@ -12,12 +12,17 @@ import com.kmnexus.codexmeter.ui.cat.drawableRes
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.RoborazziComposeLocaleOption
 import com.github.takahirom.roborazzi.RoborazziComposeOptions
 import com.github.takahirom.roborazzi.RoborazziComposeSizeOption
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.kmnexus.codexmeter.domain.cat.CatMemory
+import com.kmnexus.codexmeter.domain.cat.CatProgress
+import com.kmnexus.codexmeter.domain.cat.Keepsake
 import com.kmnexus.codexmeter.domain.cat.InMemoryCatMemoryStore
 import com.kmnexus.codexmeter.domain.theme.ThemeMode
 import com.kmnexus.codexmeter.ui.pinGoldenEnvironment
@@ -37,7 +42,36 @@ class CatGoldenScreenshotTest {
     fun catTerraceLightAndDark() = capture("cat_terrace", CatMemory())
 
     @Test
-    fun catFamilyLightAndDark() = capture("cat_family", CatMemory().adoptedBlack("墨點"))
+    fun catFamilyLightAndDark() = capture(
+        "cat_family",
+        CatMemory().adoptedBlack("墨點").copy(
+            progress = CatProgress(keepsakes = setOf(Keepsake.GOLD_RIM), displayedKeepsake = Keepsake.GOLD_RIM),
+        ),
+    )
+
+    /** 八枚陽台紀念品的小圖。 */
+    @Test
+    fun keepsakeIcons() {
+        pinGoldenEnvironment {
+            captureRoboImage(
+                filePath = "src/test/roborazzi/cat_keepsakes.png",
+                roborazziComposeOptions = RoborazziComposeOptions.Builder()
+                    .addOption(RoborazziComposeSizeOption(400, 56))
+                    .build(),
+            ) {
+                Row {
+                    Keepsake.entries.forEach { keepsake ->
+                        androidx.compose.foundation.Canvas(modifier = Modifier.size(48.dp)) {
+                            val unit = size.minDimension / 18f
+                            scale(unit, unit, pivot = Offset.Zero) {
+                                drawKeepsake(keepsake, Offset.Zero, keepsake.tint(), Color.DarkGray)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     /** 小工具、通知用的三種靜態貓頭。 */
     @Test

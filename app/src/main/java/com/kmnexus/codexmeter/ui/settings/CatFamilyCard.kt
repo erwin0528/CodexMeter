@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.kmnexus.codexmeter.R
 import com.kmnexus.codexmeter.domain.cat.CatMemory
+import com.kmnexus.codexmeter.domain.cat.displayKeepsake
 import com.kmnexus.codexmeter.ui.home.CatNameDialog
 import com.kmnexus.codexmeter.ui.home.LocalCatMemoryStore
 import com.kmnexus.codexmeter.ui.theme.CodexMeterSpacing
@@ -32,13 +33,15 @@ private enum class CatNaming { Ginger, Black, Adopt }
  * 設定頁的「貓咪家族」：兩隻貓改名、收編黑貓、讓黑貓去陽台外散步（收起來）。
  * 跟首頁一樣透過 CatMemoryStore 介面讀寫，不直接碰存檔。
  */
-@Suppress("FunctionNaming", "LongMethod") // Compose 元件；三列設定跟取名視窗放一起比較好對照
+// Compose 元件；幾列設定、取名視窗、紀念品櫃放一起比較好對照（分支多是「黑貓收編了沒」）
+@Suppress("FunctionNaming", "LongMethod", "CyclomaticComplexMethod")
 @Composable
 internal fun CatFamilyCard() {
     val store = LocalCatMemoryStore.current
     val memory by store.memory.collectAsState(initial = CatMemory())
     val scope = rememberCoroutineScope()
     var naming by rememberSaveable { mutableStateOf<CatNaming?>(null) }
+    var showKeepsakes by rememberSaveable { mutableStateOf(false) }
     val gingerName = memory.gingerName.ifBlank { stringResource(R.string.home_cat_ginger_default_name) }
     val blackName = memory.blackName.ifBlank { stringResource(R.string.home_cat_black_default_name) }
 
@@ -68,7 +71,27 @@ internal fun CatFamilyCard() {
                     }
                 }
             }
+            CatRow(text = stringResource(R.string.settings_cat_keepsakes, memory.progress.keepsakes.size)) {
+                TextButton(onClick = { showKeepsakes = true }) {
+                    Text(stringResource(R.string.settings_cat_keepsakes_open))
+                }
+            }
         }
+    }
+
+    if (showKeepsakes) {
+        KeepsakeSheet(
+            unlocked = memory.progress.keepsakes,
+            displayed = memory.progress.displayedKeepsake,
+            onToggle = { keepsake ->
+                scope.launch {
+                    store.update {
+                        it.displayKeepsake(if (it.progress.displayedKeepsake == keepsake) null else keepsake)
+                    }
+                }
+            },
+            onDismiss = { showKeepsakes = false },
+        )
     }
 
     naming?.let { target ->

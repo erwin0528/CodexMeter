@@ -8,6 +8,7 @@ import kotlinx.coroutines.launch
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.rememberCoroutineScope
 import com.kmnexus.codexmeter.domain.cat.CatMemory
+import com.kmnexus.codexmeter.domain.cat.Season
 import com.kmnexus.codexmeter.domain.cat.visitedAt
 import com.kmnexus.codexmeter.domain.cat.CatSnack
 import kotlin.math.sin
@@ -398,6 +399,19 @@ private fun CatStage(
                     handlers = handlers,
                 ),
         ) {
+            // 最底層：擺上陽台的紀念品、極淡的季節點綴（只有特效全開才畫季節）
+            val keepsake = memory.progress.displayedKeepsake
+            val season = if (stage.level == CatEffectsLevel.FULL) Season.of(stage.now.month) else null
+            if (keepsake != null || season != null) {
+                val ink = CodexMeterTheme.colors.primary
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val unit = size.height / CANVAS_UNITS
+                    scale(unit, unit, pivot = Offset.Zero) {
+                        keepsake?.let { drawKeepsakeOnTerrace(it, ink) }
+                        season?.let { drawSeason(it, stageUnits, ink) }
+                    }
+                }
+            }
             if (!memory.blackAdopted) {
                 Canvas(modifier = Modifier.fillMaxSize()) {
                     val unit = size.height / CANVAS_UNITS
@@ -871,6 +885,7 @@ private const val BLACK_SLEEP_UNTIL = 5
 private val BLACK_SLEEP_HOURS = BLACK_SLEEP_FROM..BLACK_SLEEP_UNTIL
 private const val BLACK_AT_BOWL_UNITS = 56f
 private const val LEAN_UNITS = 3f
+
 private const val PEEK_HIT_UNITS = 20f
 private val STAGE_HEIGHT = 82.dp
 private val HINT_ROW_HEIGHT = 20.dp

@@ -572,4 +572,24 @@
     <string name="home_cat_snack_hint">長按碗可以換小魚乾喔</string>
     <string name="home_cat_bump_avoid">借過一下，別踩到尾巴</string>
     <string name="overview_widget_feed_cat">點貓頭偷餵</string>
+    <string name="keepsake_gold_rim">金色碗緣</string>
+    <string name="keepsake_box">小紙箱</string>
+    <string name="keepsake_fish_can">小魚乾罐頭</string>
+    <string name="keepsake_yarn">毛線球</string>
+    <string name="keepsake_cushion">雙貓小軟墊</string>
+    <string name="keepsake_moon">夜班小月亮</string>
+    <string name="keepsake_helmet">安全帽吊飾</string>
+    <string name="keepsake_badge">老搭檔徽章</string>
+    <string name="keepsake_gold_rim_how">壓線清光一碗</string>
+    <string name="keepsake_box_how">同一天三碗都低於 20%</string>
+    <string name="keepsake_fish_can_how">累計餵 30 次</string>
+    <string name="keepsake_yarn_how">累計摸頭 50 次</string>
+    <string name="keepsake_cushion_how">兩隻貓互蹭 10 次</string>
+    <string name="keepsake_moon_how">深夜跟黑貓玩 5 次</string>
+    <string name="keepsake_helmet_how">下班時段開 App 14 天</string>
+    <string name="keepsake_badge_how">開 App 累計 30 天</string>
+    <string name="settings_cat_keepsakes">陽台紀念品（%1$d/8）</string>
+    <string name="settings_cat_keepsakes_open">看看</string>
+    <string name="settings_cat_keepsakes_title">陽台紀念品</string>
+    <string name="settings_cat_keepsakes_hint">點已解鎖的紀念品擺上陽台，再點一次收起來。不用每天來，達標就會一直留著。</string>
 </resources>

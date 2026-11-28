@@ -1,5 +1,8 @@
 package com.kmnexus.codexmeter.app
 
+import com.kmnexus.codexmeter.domain.cat.InMemoryCatMemoryStore
+import com.kmnexus.codexmeter.widget.overview.CatEventsPublisher
+import com.kmnexus.codexmeter.widget.overview.SharedPreferencesBowlSampleStore
 import com.kmnexus.codexmeter.domain.cat.CatMemoryStore
 import com.kmnexus.codexmeter.widget.overview.OverviewCatHead
 import com.kmnexus.codexmeter.widget.overview.toOverviewRow
@@ -546,6 +549,12 @@ class AppContainer private constructor(
                                     .format(instant)
                             },
                             clock = clock,
+                        ),
+                        // 額度貓的高光（壓線清光、三碗全清、本週用量）：只寫本機記憶，不發通知
+                        CatEventsPublisher(
+                            loader = widgetQuotaStateRepository,
+                            catStore = appearancePreferences as? CatMemoryStore ?: InMemoryCatMemoryStore(),
+                            sampleStore = SharedPreferencesBowlSampleStore(appContext),
                         ),
                         CurrentQuotaNotificationPublisher(
                             notificationSink = AndroidNotificationSink(appContext),
