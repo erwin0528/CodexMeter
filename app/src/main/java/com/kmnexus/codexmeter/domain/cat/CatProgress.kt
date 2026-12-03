@@ -39,6 +39,8 @@ enum class Keepsake(val storageValue: String) {
 /** 長期養成的累計數字（只增不減）。 */
 data class CatProgress(
     val groomCount: Int = 0,
+    /** 黑貓在家時一起吃飯的次數，決定兩隻貓的關係階段。 */
+    val sharedMeals: Int = 0,
     val nightBlackCount: Int = 0,
     val eveningDays: Int = 0,
     val lastEveningDate: LocalDate? = null,

@@ -597,4 +597,12 @@
     <string name="account_waste_value">~%1$d%% left</string>
     <string name="account_waste_hint">Projected weekly leftover at the current pace; use the top ones first.</string>
     <string name="error_provider_changed">The provider\'s page changed and can\'t be read yet; showing latest data until an app update.</string>
+    <string name="home_cat_duet_4a">%1$s, watch that bowl?</string>
+    <string name="home_cat_duet_4b">…Already on it.</string>
+    <string name="home_cat_duet_5a">Warmer with you here</string>
+    <string name="home_cat_duet_5b">…S-same here.</string>
+    <string name="cat_bond_new">New roommates</string>
+    <string name="cat_bond_buddies">Buddies</string>
+    <string name="cat_bond_best">Best friends</string>
+    <string name="settings_cat_bond">Their bond: %1$s</string>
 </resources>

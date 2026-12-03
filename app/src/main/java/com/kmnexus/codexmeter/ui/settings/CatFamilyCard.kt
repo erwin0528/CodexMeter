@@ -19,7 +19,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.kmnexus.codexmeter.R
+import com.kmnexus.codexmeter.domain.cat.CatBond
 import com.kmnexus.codexmeter.domain.cat.CatMemory
+import com.kmnexus.codexmeter.domain.cat.bond
 import com.kmnexus.codexmeter.domain.cat.displayKeepsake
 import com.kmnexus.codexmeter.ui.home.CatNameDialog
 import com.kmnexus.codexmeter.ui.home.LocalCatMemoryStore
@@ -58,6 +60,7 @@ internal fun CatFamilyCard() {
                         Text(stringResource(R.string.settings_cat_rename))
                     }
                 }
+                CatRow(text = stringResource(R.string.settings_cat_bond, stringResource(memory.bond.labelRes()))) {}
                 CatRow(text = stringResource(R.string.settings_cat_black_home)) {
                     Switch(
                         checked = !memory.blackAway,
@@ -145,4 +148,10 @@ private fun CatRow(text: String, trailing: @Composable () -> Unit) {
         )
         trailing()
     }
+}
+
+private fun CatBond.labelRes(): Int = when (this) {
+    CatBond.NEW_ROOMMATES -> R.string.cat_bond_new
+    CatBond.BUDDIES -> R.string.cat_bond_buddies
+    CatBond.BEST_FRIENDS -> R.string.cat_bond_best
 }

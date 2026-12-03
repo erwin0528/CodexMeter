@@ -15,6 +15,7 @@ import com.kmnexus.codexmeter.domain.cat.CatMemoryStore
 import com.kmnexus.codexmeter.domain.cat.CatName
 import com.kmnexus.codexmeter.domain.cat.CatSnack
 import com.kmnexus.codexmeter.domain.cat.groomed
+import com.kmnexus.codexmeter.domain.cat.sharedMealIfTogether
 import com.kmnexus.codexmeter.domain.cat.playedWithBlackAt
 import java.time.LocalDateTime
 import kotlin.random.Random
@@ -98,7 +99,7 @@ internal fun rememberCatActions(
             }
             scope.launch {
                 store.update { memory ->
-                    memory.fed().spoke(line.id).let {
+                    memory.fed().sharedMealIfTogether().spoke(line.id).let {
                         if (teachSnack) it.copy(progress = it.progress.copy(snackHintShown = true)) else it
                     }
                 }

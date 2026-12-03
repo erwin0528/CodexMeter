@@ -597,4 +597,12 @@
     <string name="account_waste_value">约剩 %1$d%%</string>
     <string name="account_waste_hint">照目前速度推算周额度重置时还会剩多少；排越前面越该先用。</string>
     <string name="error_provider_changed">对方网页格式变了，暂时读不到；先显示最近数据，等 App 更新。</string>
+    <string name="home_cat_duet_4a">%1$s，帮我顾那碗</string>
+    <string name="home_cat_duet_4b">…早就在看了</string>
+    <string name="home_cat_duet_5a">有你在，阳台好暖</string>
+    <string name="home_cat_duet_5b">…我、我也是啦</string>
+    <string name="cat_bond_new">刚同居</string>
+    <string name="cat_bond_buddies">默契搭档</string>
+    <string name="cat_bond_best">最佳拍档</string>
+    <string name="settings_cat_bond">它们的关系：%1$s</string>
 </resources>

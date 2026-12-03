@@ -68,24 +68,29 @@ class AppearancePreferences(
         blackName = this[Keys.BLACK_NAME].orEmpty(),
         blackAway = this[Keys.BLACK_AWAY] ?: false,
         roamOtherTabs = this[Keys.ROAM_OTHER_TABS] ?: true,
-        progress = CatProgress(
-            groomCount = this[Keys.GROOMS] ?: 0,
-            nightBlackCount = this[Keys.NIGHT_BLACK] ?: 0,
-            eveningDays = this[Keys.EVENING_DAYS] ?: 0,
-            lastEveningDate = this[Keys.LAST_EVENING]?.toLocalDateOrNull(),
-            keepsakes = this[Keys.KEEPSAKES]?.split(',')?.mapNotNull(Keepsake::fromStorage)?.toSet().orEmpty(),
-            displayedKeepsake = Keepsake.fromStorage(this[Keys.DISPLAYED_KEEPSAKE]),
-            snackHintShown = this[Keys.SNACK_HINT] ?: false,
-            sundayRecapDate = this[Keys.SUNDAY_RECAP]?.toLocalDateOrNull(),
-        ),
-        events = CatPendingEvents(
-            widgetFedAt = this[Keys.WIDGET_FED_AT],
-            widgetFedUnthanked = this[Keys.WIDGET_FED_UNTHANKED] ?: false,
-            clutchClearAt = this[Keys.CLUTCH_AT],
-            allClearAt = this[Keys.ALL_CLEAR_AT],
-            keepsakeUnlocked = this[Keys.KEEPSAKE_PENDING] ?: false,
-            weeklyUsedAverage = this[Keys.WEEKLY_USED_AVG],
-        ),
+        progress = toCatProgress(),
+        events = toCatEvents(),
+    )
+
+    private fun Preferences.toCatProgress() = CatProgress(
+        groomCount = this[Keys.GROOMS] ?: 0,
+        sharedMeals = this[Keys.SHARED_MEALS] ?: 0,
+        nightBlackCount = this[Keys.NIGHT_BLACK] ?: 0,
+        eveningDays = this[Keys.EVENING_DAYS] ?: 0,
+        lastEveningDate = this[Keys.LAST_EVENING]?.toLocalDateOrNull(),
+        keepsakes = this[Keys.KEEPSAKES]?.split(',')?.mapNotNull(Keepsake::fromStorage)?.toSet().orEmpty(),
+        displayedKeepsake = Keepsake.fromStorage(this[Keys.DISPLAYED_KEEPSAKE]),
+        snackHintShown = this[Keys.SNACK_HINT] ?: false,
+        sundayRecapDate = this[Keys.SUNDAY_RECAP]?.toLocalDateOrNull(),
+    )
+
+    private fun Preferences.toCatEvents() = CatPendingEvents(
+        widgetFedAt = this[Keys.WIDGET_FED_AT],
+        widgetFedUnthanked = this[Keys.WIDGET_FED_UNTHANKED] ?: false,
+        clutchClearAt = this[Keys.CLUTCH_AT],
+        allClearAt = this[Keys.ALL_CLEAR_AT],
+        keepsakeUnlocked = this[Keys.KEEPSAKE_PENDING] ?: false,
+        weeklyUsedAverage = this[Keys.WEEKLY_USED_AVG],
     )
 
     private fun String.toLocalDateOrNull(): LocalDate? = runCatching { LocalDate.parse(this) }.getOrNull()
@@ -107,6 +112,7 @@ class AppearancePreferences(
         this[Keys.BLACK_AWAY] = next.blackAway
         this[Keys.ROAM_OTHER_TABS] = next.roamOtherTabs
         this[Keys.GROOMS] = next.progress.groomCount
+        this[Keys.SHARED_MEALS] = next.progress.sharedMeals
         this[Keys.NIGHT_BLACK] = next.progress.nightBlackCount
         this[Keys.EVENING_DAYS] = next.progress.eveningDays
         setOrRemove(Keys.LAST_EVENING, next.progress.lastEveningDate?.toString())
@@ -138,6 +144,7 @@ class AppearancePreferences(
         val BLACK_AWAY = booleanPreferencesKey("cat_black_away")
         val ROAM_OTHER_TABS = booleanPreferencesKey("cat_roam_other_tabs")
         val GROOMS = intPreferencesKey("cat_groom_count")
+        val SHARED_MEALS = intPreferencesKey("cat_shared_meals")
         val NIGHT_BLACK = intPreferencesKey("cat_night_black_count")
         val EVENING_DAYS = intPreferencesKey("cat_evening_days")
         val LAST_EVENING = stringPreferencesKey("cat_last_evening")

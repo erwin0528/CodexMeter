@@ -1,7 +1,9 @@
 package com.kmnexus.codexmeter.ui.home
 
 import com.kmnexus.codexmeter.R
+import com.kmnexus.codexmeter.domain.cat.CatBond
 import com.kmnexus.codexmeter.domain.cat.CatMemory
+import com.kmnexus.codexmeter.domain.cat.bond
 import com.kmnexus.codexmeter.domain.cat.CatSnack
 import com.kmnexus.codexmeter.domain.model.LocalAccountId
 import com.kmnexus.codexmeter.widget.overview.QuotaPace
@@ -53,6 +55,18 @@ object BlackCatLines {
         Triple("duet_2", R.string.home_cat_duet_2a, R.string.home_cat_duet_2b),
         Triple("duet_3", R.string.home_cat_duet_3a, R.string.home_cat_duet_3b),
     )
+
+    // 關係變好才解鎖的一搭一唱
+    private val buddyDuet = Triple("duet_4", R.string.home_cat_duet_4a, R.string.home_cat_duet_4b)
+    private val bestDuet = Triple("duet_5", R.string.home_cat_duet_5a, R.string.home_cat_duet_5b)
+
+    private fun duetsFor(bond: CatBond) = when (bond) {
+        CatBond.NEW_ROOMMATES -> duets
+        CatBond.BUDDIES -> duets + buddyDuet
+        CatBond.BEST_FRIENDS -> duets + buddyDuet + bestDuet
+    }
+
+    private val NAMED_DUETS = setOf(R.string.home_cat_duet_2a, R.string.home_cat_duet_4a)
 
     // 黑貓是夜貓子：23 點後到凌晨 1 點特別有精神
     private const val NIGHT_OWL_FROM = 23
@@ -107,12 +121,12 @@ object BlackCatLines {
         val ginger = ChatterPlan.Solo(StageCat.Ginger, CatDialogue.pickIdle(memory, mood, now, random))
         if (!memory.blackHome) return ginger
         val roll = random.nextFloat()
-        val freshDuets = duets.filterNot { it.first in memory.recentLineIds }
+        val freshDuets = duetsFor(memory.bond).filterNot { it.first in memory.recentLineIds }
         return when {
             watch != null && roll < WATCH_CHANCE -> ChatterPlan.Solo(StageCat.Black, watchLine(watch))
             roll < DUET_CHANCE && freshDuets.isNotEmpty() -> freshDuets.random(random).let { (id, a, b) ->
-                // 只有第二組台詞會叫黑貓的名字
-                val args = if (a == R.string.home_cat_duet_2a) listOf(blackName) else emptyList()
+                // 第二、四組台詞會叫黑貓的名字
+                val args = if (a in NAMED_DUETS) listOf(blackName) else emptyList()
                 val first = HomeMascotLine(a, args)
                 ChatterPlan.Duet(id, first, HomeMascotLine(b))
             }

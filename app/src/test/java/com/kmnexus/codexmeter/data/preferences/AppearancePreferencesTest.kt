@@ -56,6 +56,7 @@ class AppearancePreferencesTest {
             blackAway = true,
             progress = CatProgress(
                 groomCount = 3,
+                sharedMeals = 12,
                 nightBlackCount = 2,
                 eveningDays = 5,
                 lastEveningDate = day,

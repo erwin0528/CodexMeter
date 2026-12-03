@@ -8,7 +8,9 @@ import kotlinx.coroutines.launch
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.rememberCoroutineScope
 import com.kmnexus.codexmeter.domain.cat.CatMemory
+import com.kmnexus.codexmeter.domain.cat.CatBond
 import com.kmnexus.codexmeter.domain.cat.Season
+import com.kmnexus.codexmeter.domain.cat.bond
 import com.kmnexus.codexmeter.domain.cat.visitedAt
 import com.kmnexus.codexmeter.domain.cat.CatSnack
 import kotlin.math.sin
@@ -350,9 +352,13 @@ private fun CatStage(
         // 黑貓是夜貓子，凌晨 1～6 點才睡
         val blackSleepy = stage.now.hour in BLACK_SLEEP_HOURS
         // 黑貓的散步座標是鏡像的：0 代表待在最右邊的家
+        val bond = memory.bond
+        // 最佳拍檔：兩隻都睡著時，黑貓靠到橘貓旁邊睡（鏡像座標，離橘貓的家剛好一個間距）
+        val sleepTogether = bond.sleepsTogether && stage.sleepy && blackSleepy
         val blackWalker = rememberCatWalker(
             canWalk = black != null && stage.level.walks && !blackSleepy,
             maxX = maxX,
+            restX = if (sleepTogether) maxX - CatSpacing.MIN_GAP else 0f,
         )
         val blackX = { maxX - blackWalker.x }
         SideEffect { bindSpacing(walker, blackWalker, blackHome = black != null, maxX = maxX) }
@@ -360,7 +366,7 @@ private fun CatStage(
             family = family,
             walkers = walker to blackWalker,
             blackScreenX = blackX,
-            enabled = black != null && stage.level.walks && !stage.sleepy && !blackSleepy,
+            enabled = black != null && bond.allowsGrooming && stage.level.walks && !stage.sleepy && !blackSleepy,
             onGroomed = actions.groomed,
         )
         val dark = CodexMeterTheme.colors.isDark
@@ -426,7 +432,12 @@ private fun CatStage(
                     idleAnimations = stage.level.idleAnimations,
                     walkX = blackX,
                     // 鏡像座標：黑貓的「往回走」在畫面上是往右
-                    facingLeft = !blackWalker.facingLeft,
+                    // 剛同居：黑貓在家沒在走時背對橘貓（面向右邊）
+                    facingLeft = if (bond == CatBond.NEW_ROOMMATES && !blackWalker.moving && blackWalker.x < 1f) {
+                        false
+                    } else {
+                        !blackWalker.facingLeft
+                    },
                     snack = actions.snack,
                     modifier = Modifier.fillMaxSize(),
                     coat = CatCoat.night(dark),

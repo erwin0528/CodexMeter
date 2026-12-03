@@ -71,7 +71,13 @@ internal class CatWalker(private val scope: CoroutineScope) {
         }
     }
 
-    suspend fun snapHome() = position.snapTo(0f)
+    /** 不能走的時候要待的位置（平常是家＝0；最佳拍檔半夜會靠到另一隻旁邊睡）。 */
+    var restX: Float = 0f
+
+    suspend fun snapHome() {
+        position.snapTo(restX)
+        targetX = restX
+    }
 
     private companion object {
         const val RUN_SPEEDUP = 2
@@ -79,12 +85,13 @@ internal class CatWalker(private val scope: CoroutineScope) {
 }
 
 @Composable
-internal fun rememberCatWalker(canWalk: Boolean, maxX: Float): CatWalker {
+internal fun rememberCatWalker(canWalk: Boolean, maxX: Float, restX: Float = 0f): CatWalker {
     val scope = rememberCoroutineScope()
     val walker = remember { CatWalker(scope) }
+    walker.restX = restX.coerceIn(0f, maxX.coerceAtLeast(0f))
     val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val active = canWalk && lifecycleState.isAtLeast(Lifecycle.State.RESUMED) && maxX > 0f
-    LaunchedEffect(active, maxX) {
+    LaunchedEffect(active, maxX, walker.restX) {
         if (!active) {
             // 不能走（深夜、特效調低）時回到碗邊坐好；只是退到背景就停在原地
             if (!canWalk) walker.snapHome()
