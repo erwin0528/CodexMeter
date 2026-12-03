@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -659,22 +660,21 @@ fun CodexMeterNavHost(
         // The per-provider login flow is a full-screen modal; hiding the tab bar there keeps its
         // actions and error text from being covered by the floating bar.
         val showBottomBar = tabs.any { it.route == currentRoute }
-        // 帳號、設定分頁：兩隻貓站在分頁列膠囊上緣散步（首頁已經有陽台，不重複）。
-        // 外層 Box 沒有任何點擊處理，只有貓身上吃得到點擊，下面的內容照樣點得到。
+        // 帳號、設定分頁：兩隻貓在整個內容區亂跑（首頁已經有陽台，不重複）。地板＝分頁列膠囊上緣。
+        // 外層 Box 沒有任何點擊處理，只有貓身上吃得到觸控，下面的內容照樣點得到。
         if (showBottomBar && currentRoute != CodexMeterRoute.Home.route) {
             Box(
                 modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
+                    .fillMaxSize()
+                    .statusBarsPadding()
                     .navigationBarsPadding()
                     .padding(
-                        start = CodexMeterSpacing.xl,
-                        end = CodexMeterSpacing.xl,
+                        start = CodexMeterSpacing.md,
+                        end = CodexMeterSpacing.md,
                         bottom = CodexMeterSpacing.md + BOTTOM_PILL_HEIGHT,
                     ),
-                contentAlignment = Alignment.BottomCenter,
             ) {
-                com.kmnexus.codexmeter.ui.home.RoamingCats(modifier = Modifier.fillMaxWidth(BOTTOM_PILL_WIDTH_FRACTION))
+                com.kmnexus.codexmeter.ui.home.RoamingCats()
             }
         }
         if (showBottomBar) {
