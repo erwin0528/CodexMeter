@@ -20,6 +20,8 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -40,12 +42,15 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
+import com.kmnexus.codexmeter.R
 import com.kmnexus.codexmeter.domain.cat.CatMemory
+import com.kmnexus.codexmeter.domain.cat.CatPlay
 import com.kmnexus.codexmeter.domain.cat.CatSnack
 import com.kmnexus.codexmeter.domain.cat.FreeRoam
 import com.kmnexus.codexmeter.domain.cat.RoamBounds
 import com.kmnexus.codexmeter.domain.cat.RoamMotion
 import com.kmnexus.codexmeter.domain.cat.RoamState
+import com.kmnexus.codexmeter.domain.cat.YarnState
 import com.kmnexus.codexmeter.domain.cat.bond
 import com.kmnexus.codexmeter.domain.theme.CatEffectsLevel
 import com.kmnexus.codexmeter.ui.motion.rememberCodexMeterAnimatorsEnabled
@@ -53,6 +58,8 @@ import com.kmnexus.codexmeter.ui.theme.CodexMeterTheme
 import java.time.LocalDateTime
 import kotlin.math.roundToInt
 import kotlin.random.Random
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * 「帳號」「設定」分頁上，兩隻貓在整個畫面裡亂跑：地板散步、跳、爬牆、走天花板，也能用手指拎起來甩。
@@ -60,7 +67,8 @@ import kotlin.random.Random
  * 其他地方照樣點得到下面的按鈕。
  * 規則跟首頁陽台一樣：特效調低就不亂跑（只會掉回地上坐好）、App 在背景就停、深夜睡覺時整層 0 fps。
  */
-@Suppress("FunctionNaming", "LongMethod") // Compose 元件；兩隻貓的設定寫在一起比較好對照
+// Compose 元件；兩隻貓、毛線球、搖手機都接在這裡，拆開只會多傳一堆共用的 state
+@Suppress("FunctionNaming", "LongMethod", "CyclomaticComplexMethod")
 @Composable
 internal fun RoamingCats(modifier: Modifier = Modifier) {
     val level = LocalCatEffects.current.respecting(rememberCodexMeterAnimatorsEnabled())
@@ -81,27 +89,77 @@ internal fun RoamingCats(modifier: Modifier = Modifier) {
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         // 座標單位直接用 dp，跟物理引擎的速度常數對得上
         val bounds = RoamBounds(0f, (maxWidth - CAT_SIZE).value, 0f, (maxHeight - CAT_SIZE).value)
+        val yarnBounds = RoamBounds(0f, (maxWidth - YARN_HIT).value, 0f, (maxHeight - YARN_HIT).value)
         val gingerState = remember { mutableStateOf(RoamState(x = bounds.minX, y = bounds.floorY)) }
         val blackState = remember { mutableStateOf(RoamState(x = bounds.maxX, y = bounds.floorY, facingRight = false)) }
+        val yarn = remember { mutableStateOf(YarnState(x = yarnBounds.maxX / 2, y = yarnBounds.floorY)) }
+        val yarnFlickedAt = remember { mutableStateOf<Long?>(null) }
+        val rainSerial = remember { mutableIntStateOf(0) }
+        val purrs = remember { SyncPurrTracker() }
+        val tucked = remember { mutableStateMapOf<StageCat, Boolean>() }
         val black = family.black
+        val cats = RoamCats(gingerState, ginger, blackState, black, !gingerSleepy, !blackSleepy)
         // 最佳拍檔半夜會擠在一起睡；不然各睡各的角落
         val blackRest = if (memory.bond.sleepsTogether && gingerSleepy) bounds.minX + SLEEP_GAP else bounds.maxX
         val world = RoamWorld(bounds, foreground, level.walks)
+        val playing = foreground && level.walks
+        if (!gingerSleepy) tucked.remove(StageCat.Ginger)
+        if (!blackSleepy) tucked.remove(StageCat.Black)
 
         RoamLoop(gingerState, world, sleeping = gingerSleepy, restX = bounds.minX) {
             blackState.value.takeIf { black != null }
         }
+        if (black != null) RoamLoop(blackState, world, sleeping = blackSleepy, restX = blackRest) { gingerState.value }
+        PlayDirector(cats, yarn, { yarnFlickedAt.value }, bounds, yarnBounds, playing, CatPlay.canPlayTag(memory.bond))
+        ShakeListener(enabled = playing) {
+            rainSerial.intValue += 1
+            cats.awake().forEach { (state, _) -> state.value = FreeRoam.hop(state.value, Random.Default) }
+            ginger.say(HomeMascotReaction.Treat, HomeMascotLine(R.string.home_cat_treat_rain))
+            if (black != null) {
+                scope.launch {
+                    delay(DUET_GAP_MILLIS)
+                    black.say(HomeMascotReaction.Talk, HomeMascotLine(R.string.home_cat_treat_rain_2))
+                }
+            }
+        }
+        TreatRain(rainSerial.intValue)
+        Yarn(yarn, yarnBounds) { yarnFlickedAt.value = System.currentTimeMillis() }
+
+        val handlers = RoamHandlers(
+            onTap = { cat, sleepy ->
+                val mouth = if (cat == StageCat.Black) black ?: ginger else ginger
+                if (sleepy) {
+                    // 睡著的貓點了不會醒：幫牠蓋被子
+                    tucked[cat] = true
+                    mouth.say(HomeMascotReaction.Pet, HomeMascotLine(R.string.home_cat_tucked))
+                } else {
+                    actions.pet(cat)
+                    val state = if (cat == StageCat.Black) blackState else gingerState
+                    state.value = FreeRoam.hop(state.value, Random.Default)
+                }
+            },
+            onLongPress = { cat ->
+                actions.purr(cat)
+                if (black != null && purrs.purred(cat, System.currentTimeMillis())) {
+                    scope.launch {
+                        delay(DUET_GAP_MILLIS)
+                        ginger.say(HomeMascotReaction.Purr, HomeMascotLine(R.string.home_cat_sync_purr))
+                        black.say(HomeMascotReaction.Purr, HomeMascotLine(R.string.home_cat_sync_purr))
+                    }
+                }
+            },
+        )
         if (black != null) {
-            RoamLoop(blackState, world, sleeping = blackSleepy, restX = blackRest, other = { gingerState.value })
             RoamingCat(
                 interaction = black,
                 coat = CatCoat.night(CodexMeterTheme.colors.isDark),
                 state = blackState,
                 bounds = bounds,
                 sleepy = blackSleepy,
+                tucked = tucked[StageCat.Black] == true,
                 idleAnimations = level.idleAnimations,
-                onTap = { actions.pet(StageCat.Black) },
-                onLongPress = { actions.purr(StageCat.Black) },
+                cat = StageCat.Black,
+                handlers = handlers,
             )
         }
         RoamingCat(
@@ -110,12 +168,16 @@ internal fun RoamingCats(modifier: Modifier = Modifier) {
             state = gingerState,
             bounds = bounds,
             sleepy = gingerSleepy,
+            tucked = tucked[StageCat.Ginger] == true,
             idleAnimations = level.idleAnimations,
-            onTap = { actions.pet(StageCat.Ginger) },
-            onLongPress = { actions.purr(StageCat.Ginger) },
+            cat = StageCat.Ginger,
+            handlers = handlers,
         )
     }
 }
+
+/** 點貓、長按貓要做的事（哪隻貓、是不是睡著由貓自己帶進來）。 */
+private class RoamHandlers(val onTap: (StageCat, Boolean) -> Unit, val onLongPress: (StageCat) -> Unit)
 
 /** 一隻貓跑物理需要知道的環境。 */
 private class RoamWorld(val bounds: RoamBounds, val foreground: Boolean, val walks: Boolean)
@@ -178,9 +240,10 @@ private fun BoxScope.RoamingCat(
     state: MutableState<RoamState>,
     bounds: RoamBounds,
     sleepy: Boolean,
+    tucked: Boolean,
     idleAnimations: Boolean,
-    onTap: () -> Unit,
-    onLongPress: () -> Unit,
+    cat: StageCat,
+    handlers: RoamHandlers,
 ) {
     val density = LocalDensity.current
     val line = interaction.line?.let { reactionText(it) }
@@ -196,13 +259,10 @@ private fun BoxScope.RoamingCat(
                 scaleY = pose.scaleY
             }
             .semantics { contentDescription = line ?: "" }
-            .pointerInput(interaction) {
+            .pointerInput(interaction, sleepy) {
                 detectTapGestures(
-                    onTap = {
-                        onTap()
-                        state.value = FreeRoam.hop(state.value, Random.Default)
-                    },
-                    onLongPress = { onLongPress() },
+                    onTap = { handlers.onTap(cat, sleepy && asleep) },
+                    onLongPress = { handlers.onLongPress(cat) },
                 )
             }
             .pointerInput(bounds.maxX, bounds.floorY) {
@@ -240,6 +300,7 @@ private fun BoxScope.RoamingCat(
             coat = coat,
             showBowl = false,
         )
+        if (tucked && asleep) Blanket(Modifier.size(CAT_SIZE))
     }
     if (line != null) RoamBubble(line, state.value, bounds)
 }

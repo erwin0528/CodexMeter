@@ -615,4 +615,13 @@
     <string name="home_pool_single">%1$s 剩 %2$d%%</string>
     <string name="account_heatmap_title">12 周清碗热力图</string>
     <string name="account_heatmap_summary">有用额度的日子 %1$d 天 · 清光 %2$d 碗（颜色越深用越多，白点＝那天清光一碗）。数据保留天数在设置里调。</string>
+    <!-- 帳號、設定頁的小遊戲：搖手機掉零食、毛線球、鬼抓人、一起呼嚕、蓋被子 -->
+    <string name="home_cat_treat_rain">天上掉零食！</string>
+    <string name="home_cat_treat_rain_2">再摇一次嘛！</string>
+    <string name="home_cat_sync_purr">一起呼噜～</string>
+    <string name="home_cat_yarn">毛线球是我的！</string>
+    <string name="home_cat_tag_it">抓到你了！</string>
+    <string name="home_cat_tag_run">追不到～</string>
+    <string name="home_cat_tucked">被子好暖…</string>
+    <string name="cat_roam_yarn_desc">毛线球，可以拖或甩</string>
 </resources>

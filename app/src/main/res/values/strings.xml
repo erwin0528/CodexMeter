@@ -615,4 +615,13 @@
     <string name="home_pool_single">%1$s %2$d%% left</string>
     <string name="account_heatmap_title">12-week usage heatmap</string>
     <string name="account_heatmap_summary">%1$d active days · %2$d bowls cleared (darker = more used, dot = a bowl cleared). Data retention is in Settings.</string>
+    <!-- 帳號、設定頁的小遊戲：搖手機掉零食、毛線球、鬼抓人、一起呼嚕、蓋被子 -->
+    <string name="home_cat_treat_rain">Treats from the sky!</string>
+    <string name="home_cat_treat_rain_2">Shake it again!</string>
+    <string name="home_cat_sync_purr">Purring in sync~</string>
+    <string name="home_cat_yarn">Mine! The yarn!</string>
+    <string name="home_cat_tag_it">Tag, you\'re it!</string>
+    <string name="home_cat_tag_run">Can\'t catch me~</string>
+    <string name="home_cat_tucked">So warm…</string>
+    <string name="cat_roam_yarn_desc">Yarn ball, drag or flick it</string>
 </resources>

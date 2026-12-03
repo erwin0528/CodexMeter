@@ -264,6 +264,22 @@ object FreeRoam {
         else -> s.copy(vx = 0f, motion = RoamMotion.JumpPrep, timer = PREP_SECONDS)
     }
 
+    /**
+     * 叫貓往某個點衝（追毛線球、鬼抓人）。只有在地上、沒被拎著、沒睡覺時才聽話；
+     * 已經到了就原地坐著。
+     */
+    fun chase(s: RoamState, targetX: Float, b: RoamBounds): RoamState {
+        val onFloor = s.y >= b.floorY - SNAP && s.motion in CHASEABLE
+        if (!onFloor || !targetX.isFinite()) return s
+        val right = targetX > s.x
+        return s.copy(
+            vx = if (right) SPRINT else -SPRINT,
+            facingRight = right,
+            motion = RoamMotion.Sprint,
+            timer = (abs(targetX - s.x) / SPRINT).coerceIn(0f, MAX_CHASE_SECONDS),
+        )
+    }
+
     fun dragTo(s: RoamState, x: Float, y: Float, b: RoamBounds): RoamState =
         s.copy(x = x, y = y, vx = 0f, vy = 0f, motion = RoamMotion.Dragged).finite().clamped(b)
 
@@ -295,6 +311,8 @@ object FreeRoam {
         override fun nextBits(bitCount: Int): Int = 0
     }
 
+    private val CHASEABLE = setOf(RoamMotion.Idle, RoamMotion.Walk, RoamMotion.Sprint, RoamMotion.Land)
+    private const val MAX_CHASE_SECONDS = 2.5f
     private const val JUMP_OVER_CHANCE = 0.35f
     private const val WALK_CHANCE = 0.4f
     private const val SPRINT_CHANCE = 0.6f
