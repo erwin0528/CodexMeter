@@ -128,7 +128,13 @@ private fun PercentQuotaCard(card: HomeQuotaCardUi) {
         )
         Text(
             text = card.resetAt?.let {
-                stringResource(R.string.home_reset_at_format, formattedInstant(it))
+                // 被週額度卡住：明講要等週重置，不然看到「5 小時後重置」會以為很快就能用
+                val resId = if (card.cappedByWeekly) {
+                    R.string.home_reset_weekly_capped
+                } else {
+                    R.string.home_reset_at_format
+                }
+                stringResource(resId, formattedInstant(it))
             } ?: stringResource(R.string.home_reset_unavailable),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -255,7 +261,13 @@ private fun UsageCountQuotaCard(card: HomeQuotaCardUi) {
         )
         Text(
             text = card.resetAt?.let {
-                stringResource(R.string.home_reset_at_format, formattedInstant(it))
+                // 被週額度卡住：明講要等週重置，不然看到「5 小時後重置」會以為很快就能用
+                val resId = if (card.cappedByWeekly) {
+                    R.string.home_reset_weekly_capped
+                } else {
+                    R.string.home_reset_at_format
+                }
+                stringResource(resId, formattedInstant(it))
             } ?: stringResource(R.string.home_reset_unavailable),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,

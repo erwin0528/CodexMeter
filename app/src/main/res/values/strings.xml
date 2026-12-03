@@ -605,4 +605,14 @@
     <string name="cat_bond_buddies">Buddies</string>
     <string name="cat_bond_best">Best friends</string>
     <string name="settings_cat_bond">Their bond: %1$s</string>
+    <string name="home_reset_weekly_capped">Weekly limit used up · back %1$s</string>
+    <string name="home_burn_collecting">Short-window burn rate: collecting</string>
+    <string name="home_burn_idle">Short window barely used · ~%1$d%% left at reset</string>
+    <string name="home_burn_waste">%1$s%%/h · ~%2$d%% left at reset (wasted)</string>
+    <string name="home_burn_on_track">%1$s%%/h · on track to clear by reset</string>
+    <string name="home_burn_too_fast">%1$s%%/h · too fast, will run dry early</string>
+    <string name="home_pool_multi">%1$s ×%2$d avg %3$d%% left (%4$d usable)</string>
+    <string name="home_pool_single">%1$s %2$d%% left</string>
+    <string name="account_heatmap_title">12-week usage heatmap</string>
+    <string name="account_heatmap_summary">%1$d active days · %2$d bowls cleared (darker = more used, dot = a bowl cleared). Data retention is in Settings.</string>
 </resources>

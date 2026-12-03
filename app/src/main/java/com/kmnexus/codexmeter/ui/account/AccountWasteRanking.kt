@@ -110,3 +110,14 @@ private val ROW_HEIGHT = 28.dp
 private val BAR_WIDTH = 88.dp
 private val BAR_HEIGHT = 8.dp
 private val VALUE_WIDTH = 64.dp
+
+/** 帳號頁最上面的兩張分析卡：本週預估會浪費、12 週清碗熱力圖。 */
+@Suppress("FunctionNaming") // Compose 元件慣例用大寫開頭
+@Composable
+internal fun AccountInsightCards(
+    accounts: List<AccountItemUi>,
+    heatmapCells: List<com.kmnexus.codexmeter.domain.quota.UsageHeatmap.Cell>,
+) {
+    AccountWasteCard(ranking = AccountWasteRanking.from(accounts))
+    UsageHeatmapCard(cells = heatmapCells)
+}

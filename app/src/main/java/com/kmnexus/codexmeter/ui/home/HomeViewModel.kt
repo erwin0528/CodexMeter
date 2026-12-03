@@ -51,6 +51,16 @@ data class HomeTrendQuery(
 
 fun interface HomeTrendHistoryLoader {
     suspend fun loadTrend(accountId: LocalAccountId?, query: HomeTrendQuery): List<HomeTrendPointUi>
+
+    /** 某個額度視窗從 [since] 之後的（時間, 剩餘 %），算燃燒率用；沒有就空的。 */
+    suspend fun loadWindowSamples(
+        accountId: LocalAccountId?,
+        windowId: String,
+        since: Instant,
+    ): List<Pair<Instant, Int>> = emptyList()
+
+    /** 所有帳號最近 12 週的清碗熱力圖（帳號頁用）；沒有就空的。 */
+    suspend fun loadUsageHeatmap(): List<com.kmnexus.codexmeter.domain.quota.UsageHeatmap.Cell> = emptyList()
 }
 
 private object NoopHomeCurrentQuotaStateLoader : HomeCurrentQuotaStateLoader {
@@ -269,6 +279,7 @@ class HomeViewModel(
             .filterNot { it.availability == QuotaWindowAvailability.Missing }
             .map { it.withConvertedBalance(currencyPreferences.targetCurrency, exchangeRates) }
             .map { window -> window.toQuotaCard() }
+            .linkedToWeekly()
         val effectiveRefreshing = isRefreshing || state.status == CurrentQuotaStatus.Loading
 
         return HomeUiState(
@@ -295,6 +306,11 @@ class HomeViewModel(
                 points = trendPointsByAccount[state.account?.localAccountId].orEmpty(),
                 weeklyForecast = weeklyForecastFor(quotaCards),
                 hasWeeklyWindow = quotaCards.any { it.isWeeklyPercentCard() },
+                burn = _uiState.value.trend.burn,
+                showBurnRow = quotaCards.any {
+                    it.displayKind != QuotaWindowDisplayKind.Balance && !it.isWeeklyPercentCard() &&
+                        it.limitWindowSeconds != null
+                },
             ),
             loading = if (
                 state.status == CurrentQuotaStatus.Loading &&
@@ -392,12 +408,34 @@ class HomeViewModel(
                 emptyList()
             }
             trendPointsByAccount[accountId] = points
+            val burn = burnForecastFor(accountId, _uiState.value.quotaCards)
             if (currentTrendAccountId == accountId) {
                 _uiState.value = _uiState.value.copy(
-                    trend = _uiState.value.trend.copy(points = points),
+                    trend = _uiState.value.trend.copy(points = points, burn = burn),
                 )
             }
         }
+    }
+
+    /** 主要短額度（例如 5 小時）這一輪的燃燒率；沒有短額度或資料不夠就 null。 */
+    private suspend fun burnForecastFor(
+        accountId: LocalAccountId?,
+        cards: List<HomeQuotaCardUi>,
+    ): com.kmnexus.codexmeter.domain.quota.BurnRate.Forecast? {
+        val card = cards.firstOrNull {
+            it.displayKind != QuotaWindowDisplayKind.Balance && !it.isWeeklyPercentCard() &&
+                it.resetAt != null && it.limitWindowSeconds != null && it.percent != null && !it.cappedByWeekly
+        } ?: return null
+        val resetAt = requireNotNull(card.resetAt)
+        val cycleStart = resetAt.minusSeconds(requireNotNull(card.limitWindowSeconds).toLong())
+        val samples = runCatching { trendHistoryLoader.loadWindowSamples(accountId, card.windowId, cycleStart) }
+            .getOrDefault(emptyList())
+        return com.kmnexus.codexmeter.domain.quota.BurnRate.forecast(
+            samples = samples,
+            remaining = requireNotNull(card.percent),
+            resetAt = resetAt,
+            now = Instant.now(),
+        )
     }
 
     private fun clearTrendCacheFor(accountId: LocalAccountId?) {
@@ -502,6 +540,26 @@ class HomeViewModel(
             HomeQuotaStatus.Exhausted -> R.string.home_quota_status_exhausted
             HomeQuotaStatus.Unavailable -> R.string.home_quota_status_unavailable
         }
+
+    /**
+     * 週額度用光時，其他較短的額度卡跟著歸零、恢復時間改成週重置（不然會誤以為 5 小時額度還能用）。
+     */
+    private fun List<HomeQuotaCardUi>.linkedToWeekly(): List<HomeQuotaCardUi> {
+        val weekly = firstOrNull { it.isWeeklyPercentCard() } ?: return this
+        return map { card ->
+            val shorter = card !== weekly && card.displayKind != QuotaWindowDisplayKind.Balance &&
+                (card.limitWindowSeconds?.toLong() ?: Long.MAX_VALUE) < WEEK_SECONDS
+            if (!shorter) return@map card
+            val effective = com.kmnexus.codexmeter.domain.quota.EffectiveQuota.resolve(
+                shortRemaining = card.percent,
+                shortResetAt = card.resetAt,
+                weeklyRemaining = weekly.percent,
+                weeklyResetAt = weekly.resetAt,
+            )
+            if (!effective.weeklyExhausted) return@map card
+            card.copy(usedPercent = 100, resetAt = effective.resetAt, cappedByWeekly = effective.cappedByWeekly)
+        }
+    }
 
     /** 首頁 7 天卡的週預測：跟帳號頁同一套算法，上班日照設定。 */
     private fun weeklyForecastFor(

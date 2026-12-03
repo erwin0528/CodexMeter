@@ -94,6 +94,8 @@ data class HomeQuotaCardUi(
     val toppedUpBalance: String? = null,
     /** 視窗長度（秒），吉祥物算用量節奏要用；餘額型沒有。 */
     val limitWindowSeconds: Int? = null,
+    /** 週額度已經用光：這張短額度卡實際能用的是 0，恢復時間改看週重置。 */
+    val cappedByWeekly: Boolean = false,
 ) {
     /** Remaining percent for PercentQuotaCard rendering (100 - usedPercent). */
     val percent: Int? get() = usedPercent?.let { 100 - it.coerceIn(0, 100) }
@@ -108,6 +110,10 @@ data class HomeTrendUi(
     val weeklyForecast: com.kmnexus.codexmeter.domain.quota.WeeklyPaceForecast? = null,
     /** 這個帳號有沒有週額度：有的話預測列一定佔位（沒資料也顯示「收集中」），高度不跳。 */
     val hasWeeklyWindow: Boolean = false,
+    /** 主要短額度（例如 5 小時）的燃燒率；沒有短額度就 null（燃燒率列不顯示）。 */
+    val burn: com.kmnexus.codexmeter.domain.quota.BurnRate.Forecast? = null,
+    /** 有短額度時燃燒率列一定佔位（資料還沒到也顯示「收集中」），高度不跳。 */
+    val showBurnRow: Boolean = false,
 )
 
 data class HomeTrendPointUi(

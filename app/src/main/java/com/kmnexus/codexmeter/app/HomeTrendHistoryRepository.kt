@@ -14,6 +14,8 @@ import com.kmnexus.codexmeter.ui.home.HomeTrendQuery
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
+import java.time.LocalDate
+import com.kmnexus.codexmeter.domain.quota.UsageHeatmap
 
 internal class HomeTrendHistoryRepository(
     private val currentAccountReader: CurrentAccountReader,
@@ -48,6 +50,49 @@ internal class HomeTrendHistoryRepository(
             scalarDiffPoints(snapshots, query.windowId, query.displayKind, windowStart, now)
         }
     }
+
+    override suspend fun loadWindowSamples(
+        accountId: LocalAccountId?,
+        windowId: String,
+        since: Instant,
+    ): List<Pair<Instant, Int>> {
+        val resolvedAccountId = accountId ?: currentAccountReader.currentAccountSelection()?.localAccountId
+        val account = resolvedAccountId?.let { providerAccountDao.getById(it.value)?.toDomain() } ?: return emptyList()
+        return quotaSnapshotDao.listForAccountSince(
+            providerId = account.providerId.value,
+            localAccountId = account.localAccountId.value,
+            sinceMillis = since.toEpochMilli(),
+        ).mapNotNull { entity -> runCatching { entity.toDomain() }.getOrNull() }
+            .mapNotNull { snapshot ->
+                val window = snapshot.windows
+                    .firstOrNull { it.windowId.value == windowId && it.availability.isPresentable }
+                val used = window?.usedPercent ?: return@mapNotNull null
+                snapshot.fetchedAt to (FULL_PERCENT - used.coerceIn(0, FULL_PERCENT))
+            }
+            .sortedBy { it.first }
+    }
+
+    override suspend fun loadUsageHeatmap(): List<UsageHeatmap.Cell> {
+        val zone = clock.zone
+        val today = LocalDate.now(clock)
+        val since = today.minusDays(HEATMAP_DAYS).atStartOfDay(zone).toInstant()
+        val series = providerAccountDao.listAll().mapNotNull { entity ->
+            val account = runCatching { entity.toDomain() }.getOrNull() ?: return@mapNotNull null
+            quotaSnapshotDao.listForAccountSince(
+                providerId = account.providerId.value,
+                localAccountId = account.localAccountId.value,
+                sinceMillis = since.toEpochMilli(),
+            ).mapNotNull { row -> runCatching { row.toDomain() }.getOrNull() }
+                .mapNotNull { snapshot -> snapshot.mainRemaining()?.let { snapshot.fetchedAt to it } }
+        }
+        return UsageHeatmap.build(series, today, zone)
+    }
+
+    /** 熱力圖看每個帳號「主要」的百分比額度（較短的那個）；餘額型不算。 */
+    private fun QuotaSnapshot.mainRemaining(): Int? =
+        windows.filter { it.availability.isPresentable && it.displayKind != QuotaWindowDisplayKind.Balance }
+            .let { list -> list.firstOrNull { it.isPrimaryCandidate } ?: list.firstOrNull() }
+            ?.remainingPercent
 
     private fun scalarDiffPoints(
         snapshots: List<QuotaSnapshot>,
@@ -125,3 +170,7 @@ internal class HomeTrendHistoryRepository(
         val TREND_WINDOW: Duration = Duration.ofHours(24)
     }
 }
+
+private const val FULL_PERCENT = 100
+private const val DAYS_PER_WEEK = 7L
+private val HEATMAP_DAYS = UsageHeatmap.WEEKS * DAYS_PER_WEEK - 1

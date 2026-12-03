@@ -169,6 +169,7 @@ fun HomeScreen(
                 selectedId = uiState.account?.localAccountId,
                 onAccountSelected = onAccountSelected,
             )
+            HomePoolLine(choices = uiState.accountChoices)
         }
 
         if (uiState.contentStatus == HomeContentStatus.Unauthenticated) {

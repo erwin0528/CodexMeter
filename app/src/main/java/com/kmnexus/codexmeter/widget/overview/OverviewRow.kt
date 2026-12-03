@@ -1,5 +1,6 @@
 package com.kmnexus.codexmeter.widget.overview
 
+import com.kmnexus.codexmeter.domain.quota.EffectiveQuota
 import com.kmnexus.codexmeter.widget.WidgetField
 import com.kmnexus.codexmeter.widget.WidgetQuotaState
 import com.kmnexus.codexmeter.widget.WidgetQuotaStatus
@@ -58,8 +59,30 @@ fun WidgetQuotaState.toOverviewRow(): OverviewRow? {
         secondary = fields.getOrNull(1)?.toOverviewField(),
         localAccountId = localAccountId,
         updatedAtEpochMillis = updatedAt?.toEpochMilli(),
-    )
+    ).linkedToWeekly()
 }
+
+/**
+ * 週額度用光時，主要（較短的）額度實際也用不了：改顯示 0%，重置時間換成週重置。
+ * 跟首頁同一條規則（EffectiveQuota）。
+ */
+internal fun OverviewRow.linkedToWeekly(): OverviewRow {
+    val weekly = secondary?.takeIf { !it.isBalance && it.limitWindowSeconds == WEEK_SECONDS }
+    val short = main?.takeIf { !it.isBalance && (it.limitWindowSeconds ?: Int.MAX_VALUE) < WEEK_SECONDS }
+    if (weekly == null || short == null) return this
+    val effective = EffectiveQuota.resolve(
+        shortRemaining = short.percent,
+        shortResetAt = short.resetAtEpochMillis?.let(Instant::ofEpochMilli),
+        weeklyRemaining = weekly.percent,
+        weeklyResetAt = weekly.resetAtEpochMillis?.let(Instant::ofEpochMilli),
+    )
+    return if (effective.weeklyExhausted) {
+        copy(main = short.copy(percent = 0, resetAtEpochMillis = effective.resetAt?.toEpochMilli()))
+    } else {
+        this
+    }
+}
+
 
 private fun WidgetField.toOverviewField() = OverviewField(
     windowId = windowId,

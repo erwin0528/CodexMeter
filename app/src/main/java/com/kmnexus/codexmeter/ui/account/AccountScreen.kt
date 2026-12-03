@@ -66,6 +66,7 @@ fun AccountRoute(
     exchangeRateReader: ExchangeRateReader = NoopAccountExchangeRateReader,
     workdayModeReader: suspend () -> com.kmnexus.codexmeter.domain.quota.WorkdayMode =
         { com.kmnexus.codexmeter.domain.quota.WorkdayMode.DEFAULT },
+    heatmapLoader: suspend () -> List<com.kmnexus.codexmeter.domain.quota.UsageHeatmap.Cell> = { emptyList() },
     modifier: Modifier = Modifier,
     viewModel: AccountViewModel = viewModel(
         factory = AccountViewModel.factory(
@@ -94,8 +95,14 @@ fun AccountRoute(
         onReloginAccount(request.providerId, request.localAccountId, request.providerAccountId)
         viewModel.consumeReloginRequest()
     }
+    // 熱力圖跟著帳號資料一起重讀（刷新完就更新）
+    val heatmapCells by androidx.compose.runtime.produceState(
+        initialValue = emptyList<com.kmnexus.codexmeter.domain.quota.UsageHeatmap.Cell>(),
+        uiState.accounts.mapNotNull { it.lastSuccessfulRefreshAt }.maxOrNull(),
+    ) { value = runCatching { heatmapLoader() }.getOrDefault(emptyList()) }
     AccountScreen(
         uiState = uiState,
+        heatmapCells = heatmapCells,
         modifier = modifier,
         onRefresh = viewModel::refreshAllAccounts,
         onAddAccountClick = onAddAccountClick,
@@ -133,6 +140,7 @@ fun AccountRoute(
 fun AccountScreen(
     uiState: AccountUiState,
     modifier: Modifier = Modifier,
+    heatmapCells: List<com.kmnexus.codexmeter.domain.quota.UsageHeatmap.Cell> = emptyList(),
     onRefresh: () -> Unit = {},
     onAddAccountClick: () -> Unit = {},
     onLoginToCodexClick: () -> Unit = {},
@@ -169,7 +177,7 @@ fun AccountScreen(
         verticalArrangement = Arrangement.spacedBy(CodexMeterSpacing.lg),
     ) {
         AccountHeader(onAddAccountClick = onAddAccountClick)
-        AccountWasteCard(ranking = AccountWasteRanking.from(uiState.accounts))
+        AccountInsightCards(accounts = uiState.accounts, heatmapCells = heatmapCells)
 
         uiState.defaultAccount?.let {
             SectionLabel(R.string.account_default_section)

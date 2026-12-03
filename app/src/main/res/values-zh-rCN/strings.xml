@@ -605,4 +605,14 @@
     <string name="cat_bond_buddies">默契搭档</string>
     <string name="cat_bond_best">最佳拍档</string>
     <string name="settings_cat_bond">它们的关系：%1$s</string>
+    <string name="home_reset_weekly_capped">周额度用完，%1$s 才恢复</string>
+    <string name="home_burn_collecting">短额度燃烧率：收集中</string>
+    <string name="home_burn_idle">短额度几乎没在用，重置时会剩约 %1$d%%</string>
+    <string name="home_burn_waste">每小时用 %1$s%%，重置时约剩 %2$d%%（会浪费）</string>
+    <string name="home_burn_on_track">每小时用 %1$s%%，刚好在重置前用完</string>
+    <string name="home_burn_too_fast">每小时用 %1$s%%，太快了，会提早见底</string>
+    <string name="home_pool_multi">%1$s ×%2$d 平均剩 %3$d%%（%4$d 碗能用）</string>
+    <string name="home_pool_single">%1$s 剩 %2$d%%</string>
+    <string name="account_heatmap_title">12 周清碗热力图</string>
+    <string name="account_heatmap_summary">有用额度的日子 %1$d 天 · 清光 %2$d 碗（颜色越深用越多，白点＝那天清光一碗）。数据保留天数在设置里调。</string>
 </resources>

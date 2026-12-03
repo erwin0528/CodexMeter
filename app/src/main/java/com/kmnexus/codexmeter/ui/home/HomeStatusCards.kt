@@ -36,7 +36,6 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.kmnexus.codexmeter.R
-import com.kmnexus.codexmeter.ui.quota.weeklyForecastSentence
 import com.kmnexus.codexmeter.ui.components.LiquidGlassSurfaceRole
 import com.kmnexus.codexmeter.ui.components.QmLiquidGlassSurface
 import com.kmnexus.codexmeter.ui.motion.CodexMeterMotion
@@ -67,18 +66,7 @@ internal fun HomeTrendCard(trend: HomeTrendUi, onClick: () -> Unit = {}) {
                     maxLines = 1,
                 )
             }
-            // 週預測一行：有週額度就一定佔 18dp（沒資料顯示「收集中」），卡片高度不跳
-            if (trend.hasWeeklyWindow) {
-                Text(
-                    text = weeklyForecastSentence(trend.weeklyForecast)
-                        ?: stringResource(R.string.home_forecast_collecting),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                    modifier = Modifier.fillMaxWidth().height(FORECAST_ROW_HEIGHT),
-                )
-            }
+            TrendForecastRows(trend)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -369,4 +357,3 @@ private fun HomeActionUi.onClick(
     }
 }
 
-private val FORECAST_ROW_HEIGHT = 18.dp

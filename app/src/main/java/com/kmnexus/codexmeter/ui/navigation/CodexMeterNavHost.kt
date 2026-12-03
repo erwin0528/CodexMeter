@@ -598,6 +598,7 @@ fun CodexMeterNavHost(
                         currencyPreferenceReader = currencyPreferenceReader,
                         exchangeRateReader = exchangeRateReader,
                         workdayModeReader = { appearancePreferenceStore.workdayMode.first() },
+                        heatmapLoader = { homeTrendHistoryLoader.loadUsageHeatmap() },
                         onLoginToCodexClick = { navigateToProviderSelection() },
                         onAddAccountClick = { navigateToProviderSelection() },
                         onReloginAccount = { providerId, localAccountId, providerAccountId ->
