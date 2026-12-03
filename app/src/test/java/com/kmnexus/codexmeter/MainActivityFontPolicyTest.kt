@@ -12,7 +12,9 @@ class MainActivityFontPolicyTest {
 
         assertTrue(
             "CodexMeter should be fixed to Mono Focus in the CodexMeterTheme call.",
-            source.contains("CodexMeterTheme(themeMode = themeMode, fontScheme = CodexMeterFontScheme.MonoFocusGeistMono)"),
+            // 主題呼叫後來多了配色主題、OLED 參數，只要字型那個參數還是固定 Mono Focus 就好
+            source.contains("CodexMeterTheme(") &&
+                source.contains("fontScheme = CodexMeterFontScheme.MonoFocusGeistMono,"),
         )
         assertFalse(
             "Runtime font preference collection must not override the fixed Mono Focus scheme.",

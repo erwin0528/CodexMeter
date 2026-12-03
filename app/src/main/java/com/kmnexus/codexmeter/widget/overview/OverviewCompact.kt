@@ -1,5 +1,6 @@
 package com.kmnexus.codexmeter.widget.overview
 
+import com.kmnexus.codexmeter.widget.LocalWidgetGlass
 import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
@@ -49,7 +50,7 @@ internal fun CompactOverviewContent(
     val catHead = widgetCatHead(rows, pick, catInputs, now)
     Box(modifier = GlanceModifier.fillMaxSize().clickable(actionStartActivity(launchIntent(context)))) {
         Image(
-            provider = ImageProvider(R.drawable.widget_glass_xml),
+            provider = ImageProvider(LocalWidgetGlass.current),
             contentDescription = null,
             modifier = GlanceModifier.fillMaxSize(),
             contentScale = ContentScale.FillBounds,

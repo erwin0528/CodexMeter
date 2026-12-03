@@ -217,6 +217,7 @@ fun SettingsRoute(
         onThemeModeSelected = viewModel::updateThemeMode,
         onCatEffectsSelected = viewModel::updateCatEffects,
         onWorkdayModeSelected = viewModel::updateWorkdayMode,
+        onColorStyleChanged = viewModel::updateColorStyle,
         onRetentionSelected = viewModel::updateRetention,
         onClearCurrentHistoryClick = viewModel::requestClearCurrentHistory,
         onClearAllHistoryClick = viewModel::requestClearAllHistory,
@@ -287,6 +288,7 @@ fun SettingsScreen(
     onThemeModeSelected: (ThemeMode) -> Unit = {},
     onCatEffectsSelected: (com.kmnexus.codexmeter.domain.theme.CatEffectsLevel) -> Unit = {},
     onWorkdayModeSelected: (com.kmnexus.codexmeter.domain.quota.WorkdayMode) -> Unit = {},
+    onColorStyleChanged: (SettingsColorStyle) -> Unit = {},
     onRetentionSelected: (SettingsRetentionOption) -> Unit = {},
     onClearCurrentHistoryClick: () -> Unit = {},
     onClearAllHistoryClick: () -> Unit = {},
@@ -320,6 +322,7 @@ fun SettingsScreen(
             onThemeModeSelected = onThemeModeSelected,
             onCatEffectsSelected = onCatEffectsSelected,
         )
+        ColorThemeCard(style = uiState.appearance.colorStyle, onChanged = onColorStyleChanged)
         CatFamilyCard()
         SettingsSectionLabel(R.string.settings_group_persistent_notification)
         PersistentNotificationCard(

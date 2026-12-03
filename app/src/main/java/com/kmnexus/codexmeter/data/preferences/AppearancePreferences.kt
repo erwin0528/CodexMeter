@@ -19,11 +19,15 @@ import java.time.LocalDate
 import com.kmnexus.codexmeter.domain.quota.WorkdayMode
 import com.kmnexus.codexmeter.domain.theme.AppearancePreferenceStore
 import com.kmnexus.codexmeter.domain.theme.CatEffectsLevel
+import com.kmnexus.codexmeter.domain.theme.ColorTheme
+import com.kmnexus.codexmeter.domain.theme.WidgetOpacity
 import com.kmnexus.codexmeter.domain.theme.ThemeMode
 import java.io.File
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
+// 每個外觀設定就是「一個 flow＋一個 setter」，拆成多個類別反而要多開幾個 DataStore 檔
+@Suppress("TooManyFunctions")
 class AppearancePreferences(
     internal val dataStore: DataStore<Preferences>,
 ) : AppearancePreferenceStore, CatMemoryStore {
@@ -49,6 +53,26 @@ class AppearancePreferences(
     }
 
     // 額度貓的記憶跟外觀設定放同一個檔案：都是「這支手機上的個人化」，量很小
+    override val colorTheme: Flow<ColorTheme> =
+        dataStore.data.map { prefs -> ColorTheme.fromStorage(prefs[Keys.COLOR_THEME]) }
+
+    override suspend fun setColorTheme(theme: ColorTheme) {
+        dataStore.edit { it[Keys.COLOR_THEME] = theme.storageValue }
+    }
+
+    override val oledBlack: Flow<Boolean> = dataStore.data.map { prefs -> prefs[Keys.OLED_BLACK] ?: false }
+
+    override suspend fun setOledBlack(enabled: Boolean) {
+        dataStore.edit { it[Keys.OLED_BLACK] = enabled }
+    }
+
+    override val widgetOpacity: Flow<WidgetOpacity> =
+        dataStore.data.map { prefs -> WidgetOpacity.fromStorage(prefs[Keys.WIDGET_OPACITY]) }
+
+    override suspend fun setWidgetOpacity(opacity: WidgetOpacity) {
+        dataStore.edit { it[Keys.WIDGET_OPACITY] = opacity.storageValue }
+    }
+
     override val memory: Flow<CatMemory> = dataStore.data.map { prefs -> prefs.toCatMemory() }
 
     // 讀、改、寫放在同一個 edit 裡，碎念跟餵食同時寫入也不會互相蓋掉
@@ -132,6 +156,9 @@ class AppearancePreferences(
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val CAT_EFFECTS = stringPreferencesKey("cat_effects")
         val WORKDAY_MODE = stringPreferencesKey("workday_mode")
+        val COLOR_THEME = stringPreferencesKey("color_theme")
+        val OLED_BLACK = booleanPreferencesKey("oled_black")
+        val WIDGET_OPACITY = stringPreferencesKey("widget_opacity")
         val CAT_FEEDS = intPreferencesKey("cat_feed_count")
         val CAT_PETS = intPreferencesKey("cat_pet_count")
         val CAT_DAYS = intPreferencesKey("cat_days_visited")

@@ -150,7 +150,7 @@ internal fun WorkdayModeCard(
 
 @Suppress("FunctionNaming", "LongMethod") // Compose 元件；滑動選取框的動畫與排版寫在一起比較好讀
 @Composable
-private fun <T> SegmentedChoice(
+internal fun <T> SegmentedChoice(
     options: List<Pair<T, Int>>,
     selected: T,
     onSelected: (T) -> Unit,

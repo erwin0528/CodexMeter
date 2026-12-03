@@ -1,5 +1,7 @@
 package com.kmnexus.codexmeter.widget.overview
 
+import com.kmnexus.codexmeter.widget.LocalWidgetGlass
+import androidx.compose.runtime.CompositionLocalProvider
 import android.content.Context
 import android.content.Intent
 import android.text.format.DateFormat
@@ -58,6 +60,7 @@ import com.kmnexus.codexmeter.widget.WidgetQuotaStatus
 import com.kmnexus.codexmeter.widget.WidgetQuotaTone
 import com.kmnexus.codexmeter.widget.percentProvider
 import com.kmnexus.codexmeter.widget.statusAccentProvider
+import com.kmnexus.codexmeter.widget.glassDrawable
 import com.kmnexus.codexmeter.widget.statusLabelResId
 import java.time.Instant
 import kotlinx.coroutines.flow.first
@@ -85,8 +88,9 @@ class CodexMeterOverviewWidget : GlanceAppWidget() {
         val showCat = runCatching { app?.appearancePreferenceStore?.catEffects?.first() }
             .getOrNull() != CatEffectsLevel.HIDDEN
         val catMemory = if (showCat) runCatching { app?.catMemoryStore?.memory?.first() }.getOrNull() else null
+        val glass = widgetGlass(app)
 
-        provideContent {
+        provideContent { CompositionLocalProvider(LocalWidgetGlass provides glass) {
             val prefs = currentState<Preferences>()
             val rows = OverviewRowsCodec.decode(prefs[ROWS_KEY]).orEmpty()
             val now = Instant.now()
@@ -99,7 +103,7 @@ class CodexMeterOverviewWidget : GlanceAppWidget() {
             } else {
                 OverviewContent(context, rows, size.height.value, now, refreshing, catInputs)
             }
-        }
+        } }
     }
 
     companion object {
@@ -136,7 +140,7 @@ internal fun OverviewContent(
         modifier = GlanceModifier.fillMaxSize().clickable(actionStartActivity(launchIntent(context))),
     ) {
         Image(
-            provider = ImageProvider(R.drawable.widget_glass_xml),
+            provider = ImageProvider(LocalWidgetGlass.current),
             contentDescription = null,
             modifier = GlanceModifier.fillMaxSize(),
             contentScale = ContentScale.FillBounds,
@@ -157,10 +161,16 @@ internal fun OverviewContent(
             }
             // 所有帳號都放得下、底下還有空：補一條 Gemini 合計，不讓下面空一大塊
             val pool = geminiPool(rows)
-            if (pool != null && hidden == 0 &&
-                OverviewLayout.hasRoomForSummary(heightDp, visible.size, context.resources.configuration.fontScale)
+            val fontScale = context.resources.configuration.fontScale
+            val showPool = pool != null && hidden == 0 &&
+                OverviewLayout.hasRoomForSummary(heightDp, visible.size, fontScale)
+            if (showPool && pool != null) PoolSummary(context, pool, now)
+            // 再往下還有空：放一排貓陽台，點貓＝偷餵（跟標題列的貓頭一樣）
+            val terraceHead = widgetCatHead(rows, UseItAdvisor.recommend(rows, now), catInputs, now)
+            if (terraceHead != null && hidden == 0 &&
+                OverviewLayout.hasRoomForTerrace(heightDp, visible.size, fontScale, withSummary = showPool)
             ) {
-                PoolSummary(context, pool, now)
+                CatTerrace(context, terraceHead, blackHome = catInputs?.blackHome == true)
             }
         }
     }
@@ -205,6 +215,45 @@ private fun Header(
         }
     }
 }
+
+/** 小工具最底下的貓陽台：一條細欄杆、一兩顆靜態貓頭、一行提示；整排點了就偷餵。不跑動畫、不多耗電。 */
+@Suppress("FunctionNaming") // Compose 元件慣例用大寫開頭
+@Composable
+private fun CatTerrace(context: Context, head: CatHead, blackHome: Boolean) {
+    Column(
+        modifier = GlanceModifier.fillMaxWidth().height(OverviewLayout.TERRACE_DP.dp)
+            .padding(top = OverviewLayout.ROW_GAP_DP.dp)
+            .clickable(actionRunCallback<OverviewFeedCatAction>()),
+    ) {
+        Row(modifier = GlanceModifier.fillMaxWidth().defaultWeight(), verticalAlignment = Alignment.Bottom) {
+            Image(
+                provider = ImageProvider(head.copy(black = false).drawableRes()),
+                contentDescription = context.getString(R.string.overview_widget_feed_cat),
+                modifier = GlanceModifier.width(30.dp).height(30.dp),
+            )
+            if (blackHome) {
+                Image(
+                    provider = ImageProvider(head.copy(black = true, fed = false).drawableRes()),
+                    contentDescription = null,
+                    modifier = GlanceModifier.width(30.dp).height(30.dp).padding(start = 2.dp),
+                )
+            }
+            Text(
+                text = context.getString(R.string.overview_widget_terrace_hint),
+                style = TextStyle(color = MutedText, fontSize = 11.sp),
+                maxLines = 1,
+                modifier = GlanceModifier.padding(start = 6.dp, bottom = 4.dp),
+            )
+        }
+        // 欄杆：一條細線，讓貓頭看起來是趴在陽台上
+        Box(modifier = GlanceModifier.fillMaxWidth().height(2.dp).background(MutedText).cornerRadius(1.dp)) {}
+    }
+}
+
+/** 讀「小工具透明度」設定；讀不到就用原本的底板。 */
+internal suspend fun widgetGlass(app: CodexMeterApp?): Int =
+    runCatching { app?.appearancePreferenceStore?.widgetOpacity?.first() }.getOrNull()
+        ?.glassDrawable() ?: R.drawable.widget_glass_xml
 
 @Suppress("FunctionNaming") // Compose 元件慣例用大寫開頭
 @Composable

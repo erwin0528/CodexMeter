@@ -624,4 +624,19 @@
     <string name="home_cat_tag_run">追不到～</string>
     <string name="home_cat_tucked">被子好暖…</string>
     <string name="cat_roam_yarn_desc">毛线球，可以拖或甩</string>
+    <!-- 配色主題、OLED 純黑、小工具透明度、小工具貓陽台 -->
+    <string name="overview_widget_terrace_hint">点猫偷喂一口</string>
+    <string name="settings_color_theme_title">配色主题</string>
+    <string name="settings_color_theme_air_glass">空气玻璃</string>
+    <string name="settings_color_theme_dynamic">壁纸取色</string>
+    <string name="settings_color_theme_tarot_gold">塔罗金</string>
+    <string name="settings_color_theme_orange_cat">暖橘猫</string>
+    <string name="settings_color_theme_starry_cat">星夜黑猫</string>
+    <string name="settings_color_theme_forest_mint">森林薄荷</string>
+    <string name="settings_oled_black_title">深色模式用纯黑底</string>
+    <string name="settings_oled_black_description">OLED 屏幕更省电</string>
+    <string name="settings_widget_opacity_title">小组件底板</string>
+    <string name="settings_widget_opacity_glassy">通透</string>
+    <string name="settings_widget_opacity_balanced">平衡</string>
+    <string name="settings_widget_opacity_high">高对比</string>
 </resources>

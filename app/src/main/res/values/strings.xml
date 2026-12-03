@@ -624,4 +624,19 @@
     <string name="home_cat_tag_run">Can\'t catch me~</string>
     <string name="home_cat_tucked">So warm…</string>
     <string name="cat_roam_yarn_desc">Yarn ball, drag or flick it</string>
+    <!-- 配色主題、OLED 純黑、小工具透明度、小工具貓陽台 -->
+    <string name="overview_widget_terrace_hint">Tap a cat to sneak a snack</string>
+    <string name="settings_color_theme_title">Color theme</string>
+    <string name="settings_color_theme_air_glass">Air glass</string>
+    <string name="settings_color_theme_dynamic">Wallpaper</string>
+    <string name="settings_color_theme_tarot_gold">Tarot gold</string>
+    <string name="settings_color_theme_orange_cat">Orange cat</string>
+    <string name="settings_color_theme_starry_cat">Starry cat</string>
+    <string name="settings_color_theme_forest_mint">Forest mint</string>
+    <string name="settings_oled_black_title">Pure black in dark mode</string>
+    <string name="settings_oled_black_description">Saves battery on OLED screens</string>
+    <string name="settings_widget_opacity_title">Widget backdrop</string>
+    <string name="settings_widget_opacity_glassy">Glassy</string>
+    <string name="settings_widget_opacity_balanced">Balanced</string>
+    <string name="settings_widget_opacity_high">High contrast</string>
 </resources>

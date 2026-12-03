@@ -1,5 +1,7 @@
 package com.kmnexus.codexmeter.ui.settings
 
+import com.kmnexus.codexmeter.domain.theme.WidgetOpacity
+import com.kmnexus.codexmeter.domain.theme.ColorTheme
 import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -154,6 +156,14 @@ data class SettingsAppearanceUi(
         com.kmnexus.codexmeter.domain.theme.CatEffectsLevel.FULL,
     val workdayMode: com.kmnexus.codexmeter.domain.quota.WorkdayMode =
         com.kmnexus.codexmeter.domain.quota.WorkdayMode.DEFAULT,
+    val colorStyle: SettingsColorStyle = SettingsColorStyle(),
+)
+
+/** 配色主題、OLED 純黑、小工具透明度：三個一起放，設定頁一張卡就能改。 */
+data class SettingsColorStyle(
+    val colorTheme: ColorTheme = ColorTheme.AIR_GLASS,
+    val oledBlack: Boolean = false,
+    val widgetOpacity: WidgetOpacity = WidgetOpacity.BALANCED,
 )
 
 /** Reschedules the background refresh worker when the interval changes (0 minutes = cancel/manual). */
@@ -570,6 +580,20 @@ class SettingsViewModel(
         viewModelScope.launch { appearancePreferenceStore.setWorkdayMode(mode) }
     }
 
+    /** 只寫有變的那一項，免得三個設定互相覆蓋。 */
+    fun updateColorStyle(next: SettingsColorStyle) {
+        val before = _uiState.value.appearance.colorStyle
+        update { it.copy(appearance = it.appearance.copy(colorStyle = next)) }
+        viewModelScope.launch {
+            if (next.colorTheme != before.colorTheme) appearancePreferenceStore.setColorTheme(next.colorTheme)
+            if (next.oledBlack != before.oledBlack) appearancePreferenceStore.setOledBlack(next.oledBlack)
+            // 小工具重畫由 App 層盯著這個設定處理（見 CodexMeterApp），這裡只負責存
+            if (next.widgetOpacity != before.widgetOpacity) {
+                appearancePreferenceStore.setWidgetOpacity(next.widgetOpacity)
+            }
+        }
+    }
+
     fun updateThemeMode(mode: ThemeMode) {
         themeStoreWriteVersion += 1
         update { it.copy(appearance = it.appearance.copy(themeMode = mode)) }
@@ -654,6 +678,15 @@ class SettingsViewModel(
             }
             runCatching { appearancePreferenceStore.workdayMode.first() }.onSuccess { mode ->
                 update { state -> state.copy(appearance = state.appearance.copy(workdayMode = mode)) }
+            }
+            runCatching {
+                SettingsColorStyle(
+                    colorTheme = appearancePreferenceStore.colorTheme.first(),
+                    oledBlack = appearancePreferenceStore.oledBlack.first(),
+                    widgetOpacity = appearancePreferenceStore.widgetOpacity.first(),
+                )
+            }.onSuccess { style ->
+                update { state -> state.copy(appearance = state.appearance.copy(colorStyle = style)) }
             }
             val writesCommittedBeforeRead = notificationPreferenceWritesCommitted
             runCatching {

@@ -15,4 +15,16 @@ interface AppearancePreferenceStore {
     /** 週額度節奏用的上班日模式；預設週一～六。 */
     val workdayMode: Flow<WorkdayMode> get() = flowOf(WorkdayMode.DEFAULT)
     suspend fun setWorkdayMode(mode: WorkdayMode) = Unit
+
+    /** 配色主題；預設空氣玻璃藍。 */
+    val colorTheme: Flow<ColorTheme> get() = flowOf(ColorTheme.AIR_GLASS)
+    suspend fun setColorTheme(theme: ColorTheme) = Unit
+
+    /** 深色模式改用純黑底（OLED 省電）；預設關。 */
+    val oledBlack: Flow<Boolean> get() = flowOf(false)
+    suspend fun setOledBlack(enabled: Boolean) = Unit
+
+    /** 桌面小工具底板透明度；預設 BALANCED（原本的樣子）。 */
+    val widgetOpacity: Flow<WidgetOpacity> get() = flowOf(WidgetOpacity.BALANCED)
+    suspend fun setWidgetOpacity(opacity: WidgetOpacity) = Unit
 }

@@ -6,11 +6,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -18,6 +21,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kmnexus.codexmeter.R
+import com.kmnexus.codexmeter.domain.theme.ColorTheme
 import com.kmnexus.codexmeter.domain.theme.ThemeMode
 import com.kmnexus.codexmeter.domain.theme.resolveDarkAppearance
 
@@ -254,14 +258,24 @@ private fun darkScheme(p: CodexMeterColorPalette) = darkColorScheme(
 internal fun materialScheme(palette: CodexMeterColorPalette, dark: Boolean) =
     if (dark) darkScheme(palette) else lightScheme(palette)
 
+@Suppress("FunctionNaming") // Compose 主題函式慣例用大寫開頭（跟 MaterialTheme 一樣）
 @Composable
 fun CodexMeterTheme(
     themeMode: ThemeMode = ThemeMode.SYSTEM,
     fontScheme: CodexMeterFontScheme = CodexMeterFontScheme.SystemDefault,
+    colorTheme: ColorTheme = ColorTheme.AIR_GLASS,
+    oledBlack: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val dark = resolveDarkAppearance(themeMode, isSystemInDarkTheme())
-    val palette = if (dark) DarkCodexMeterColors else LightCodexMeterColors
+    val context = LocalContext.current
+    // 只有選「桌布取色」才去跟系統要色盤（minSdk 31，一定有 Material You）
+    val dynamicScheme = if (colorTheme == ColorTheme.DYNAMIC) {
+        if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+    } else {
+        null
+    }
+    val palette = codexMeterPalette(colorTheme, dark, oledBlack, dynamicScheme)
     val typography = CodexMeterTypography.forScheme(fontScheme)
     CompositionLocalProvider(LocalCodexMeterColors provides palette) {
         MaterialTheme(

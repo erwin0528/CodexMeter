@@ -200,13 +200,14 @@ class CodexMeterApp :
             }.getOrDefault(true)
             updateScheduler.setAutoCheckEnabled(autoCheck)
         }
-        // 額度貓的顯示設定（特效等級、黑貓在不在家、桌面偷餵）一改，就重發常駐通知、重畫小工具，
+        // 額度貓的顯示設定（特效等級、黑貓在不在家、桌面偷餵）或小工具透明度一改，就重發常駐通知、重畫小工具，
         // 貓頭立刻跟著變，不用等下一次背景刷新。第一筆是開 App 時的現況，跳過不重發。
         applicationScope.launch {
             kotlinx.coroutines.flow.combine(
                 appearancePreferenceStore.catEffects,
                 catMemoryStore.memory.map { it.catHeadSignal() },
-            ) { effects, signal -> effects to signal }
+                appearancePreferenceStore.widgetOpacity,
+            ) { effects, signal, opacity -> Triple(effects, signal, opacity) }
                 .distinctUntilChanged()
                 .drop(1)
                 .collect { runCatching { appContainer.republishCurrentState() } }

@@ -146,6 +146,23 @@ object OverviewLayout {
         return heightDp - used >= SUMMARY_DP * fontScale.coerceAtLeast(1f)
     }
 
+    /** 底部貓陽台的高度（含上方間距）。 */
+    const val TERRACE_DP = 54
+
+    /** 帳號列（和合計列，如果有）都放完之後，還剩一整排貓陽台的空間才放。 */
+    fun hasRoomForTerrace(
+        heightDp: Float,
+        rowCount: Int,
+        fontScale: Float = 1f,
+        withSummary: Boolean = false,
+    ): Boolean {
+        val scale = fontScale.coerceAtLeast(1f)
+        val rowHeight = maxOf(RING_DP.toFloat(), TEXT_BLOCK_DP * scale) + ROW_GAP_DP
+        val summary = if (withSummary) SUMMARY_DP * scale + ROW_GAP_DP else 0f
+        val used = PADDING_DP * 2 + HEADER_HEIGHT_DP + rowHeight * rowCount + summary
+        return heightDp - used >= TERRACE_DP
+    }
+
     fun isRefreshing(sinceEpochMillis: Long?, now: java.time.Instant): Boolean =
         sinceEpochMillis != null && now.toEpochMilli() - sinceEpochMillis in 0 until REFRESHING_TIMEOUT_MILLIS
 }

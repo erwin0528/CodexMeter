@@ -1,5 +1,7 @@
 package com.kmnexus.codexmeter.widget
 
+import com.kmnexus.codexmeter.widget.overview.widgetGlass
+import androidx.compose.runtime.CompositionLocalProvider
 import android.content.Context
 import android.content.Intent
 import android.text.format.DateFormat
@@ -55,7 +57,8 @@ class CodexMeterWidget : GlanceAppWidget() {
     override val stateDefinition = PreferencesGlanceStateDefinition
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        provideContent {
+        val glass = widgetGlass(context.applicationContext as? com.kmnexus.codexmeter.CodexMeterApp)
+        provideContent { CompositionLocalProvider(LocalWidgetGlass provides glass) {
             val preferences = currentState<Preferences>()
             val widgetSize = LocalSize.current
             CodexMeterWidgetContent(
@@ -64,7 +67,7 @@ class CodexMeterWidget : GlanceAppWidget() {
                 widgetSize = widgetSize,
                 layoutVariant = WidgetLayoutVariant.fromSize(widgetSize),
             )
-        }
+        } }
     }
 }
 
@@ -81,7 +84,7 @@ internal fun CodexMeterWidgetContent(
         contentAlignment = Alignment.CenterStart,
     ) {
         Image(
-            provider = ImageProvider(R.drawable.widget_glass_xml),
+            provider = ImageProvider(LocalWidgetGlass.current),
             contentDescription = null,
             modifier = GlanceModifier.fillMaxSize(),
             contentScale = ContentScale.FillBounds,
