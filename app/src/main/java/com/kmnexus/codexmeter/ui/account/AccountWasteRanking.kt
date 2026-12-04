@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -100,7 +101,9 @@ private fun WasteRow(row: AccountWasteUi) {
             style = MaterialTheme.typography.labelMedium,
             color = colors.warning,
             maxLines = 1,
-            modifier = Modifier.width(VALUE_WIDTH),
+            softWrap = false,
+            // 不鎖寬度：系統字放大時「約剩 46%」也要整串放得下（帳號名稱那欄會讓出空間）
+            modifier = Modifier.widthIn(min = VALUE_WIDTH),
         )
     }
 }

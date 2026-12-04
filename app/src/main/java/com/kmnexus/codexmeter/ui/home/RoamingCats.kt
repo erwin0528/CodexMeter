@@ -1,5 +1,8 @@
 package com.kmnexus.codexmeter.ui.home
 
+import kotlin.math.abs
+import com.kmnexus.codexmeter.domain.theme.CatStyle
+import com.kmnexus.codexmeter.domain.cat.CatActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -288,18 +291,31 @@ private fun BoxScope.RoamingCat(
                 )
             },
     ) {
-        QuotaCat(
-            mood = HomeMascotMood.Waiting,
-            interaction = interaction,
-            sleepy = sleepy && asleep,
-            idleAnimations = idleAnimations,
-            walkX = { 0f },
-            facingLeft = pose.facingLeft,
-            snack = CatSnack.KIBBLE,
-            modifier = Modifier.size(CAT_SIZE),
-            coat = coat,
-            showBowl = false,
-        )
+        if (LocalCatStyle.current == CatStyle.REAL_2D) {
+            SideCat(
+                coat = coat,
+                activity = { state.value.sideActivity(sleepy) },
+                facingRight = { !pose.facingLeft },
+                // 爬牆時走的是 y 方向，步伐照垂直速度算
+                speed = { maxOf(abs(state.value.vx), abs(state.value.vy)) },
+                falling = { state.value.motion == RoamMotion.Air && state.value.vy > SIDE_FALLING_SPEED },
+                animate = idleAnimations && !(sleepy && asleep),
+                modifier = Modifier.size(CAT_SIZE),
+            )
+        } else {
+            QuotaCat(
+                mood = HomeMascotMood.Waiting,
+                interaction = interaction,
+                sleepy = sleepy && asleep,
+                idleAnimations = idleAnimations,
+                walkX = { 0f },
+                facingLeft = pose.facingLeft,
+                snack = CatSnack.KIBBLE,
+                modifier = Modifier.size(CAT_SIZE),
+                coat = coat,
+                showBowl = false,
+            )
+        }
         if (tucked && asleep) Blanket(Modifier.size(CAT_SIZE))
     }
     if (line != null) RoamBubble(line, state.value, bounds)
@@ -329,6 +345,19 @@ private fun BoxScope.RoamBubble(line: String, s: RoamState, bounds: RoamBounds) 
     )
 }
 
+/** 全畫面物理的狀態換成 2D 貓的姿勢：閒著就坐、爬牆和走天花板就是在走路、睡不著的「趴好」是母雞蹲。 */
+internal fun RoamState.sideActivity(sleepy: Boolean): CatActivity = when (motion) {
+    RoamMotion.Idle -> CatActivity.Sit
+    RoamMotion.Walk, RoamMotion.ClimbLeft, RoamMotion.ClimbRight, RoamMotion.Ceiling -> CatActivity.Walk
+    RoamMotion.Sprint -> CatActivity.Trot
+    RoamMotion.JumpPrep -> CatActivity.Crouch
+    RoamMotion.Air -> CatActivity.Air
+    RoamMotion.Land -> CatActivity.Land
+    RoamMotion.PeekLeft, RoamMotion.PeekRight -> CatActivity.Stand
+    RoamMotion.Dragged -> CatActivity.Dragged
+    RoamMotion.Sleep -> if (sleepy) CatActivity.Sleep else CatActivity.Loaf
+}
+
 /**
  * 貓在牆上、天花板時怎麼轉。貓圖本身腳朝下、預設面向右：
  * 左牆轉 90°（腳貼左牆，原本的「左」變成「上」），右牆轉 -90°（原本的「右」變成「上」），
@@ -352,6 +381,7 @@ internal data class RoamPose(val rotation: Float, val scaleY: Float, val facingL
 }
 
 private val CAT_SIZE: Dp = 52.dp
+private const val SIDE_FALLING_SPEED = 80f
 private val BUBBLE_LEAD: Dp = 20.dp
 private val BUBBLE_HEIGHT: Dp = 26.dp
 private val BUBBLE_MAX_WIDTH: Dp = 220.dp

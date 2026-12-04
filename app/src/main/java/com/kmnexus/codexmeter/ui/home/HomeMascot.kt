@@ -16,6 +16,7 @@ import com.kmnexus.codexmeter.domain.cat.CatSnack
 import kotlin.math.sin
 import kotlin.math.abs
 import com.kmnexus.codexmeter.domain.theme.CatEffectsLevel
+import com.kmnexus.codexmeter.domain.theme.CatStyle
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Box
@@ -155,6 +156,7 @@ object HomeMascotMoodResolver {
 @Composable
 internal fun HomeMascotCard(
     state: HomeMascotState,
+    modifier: Modifier = Modifier,
     bowl: MascotBowlSnapshot? = null,
     now: LocalDateTime = LocalDateTime.now(),
     watch: MascotWatch? = null,
@@ -184,9 +186,12 @@ internal fun HomeMascotCard(
     val line = speaking?.second?.line?.let { reactionText(it) } ?: moodLine
     val speakerDot = speakerDotColor(family, speaking?.first, CodexMeterTheme.colors.isDark)
     val actions = rememberCatActions(family, memoryStore, memory, state, scope)
+    // 2D 真貓：貓不待在陽台，跑到外面整個首頁去；陽台只留碗和台詞列，透過聯絡簿把嘴巴和動作借出去
+    val lateNight = HomeMascotChatter.isLateNight(now)
+    val hub = rememberHubSync(family, actions, level, lateNight, now)
     var adopting by rememberSaveable { mutableStateOf(false) }
     QmLiquidGlassSurface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         role = LiquidGlassSurfaceRole.Card,
         cornerRadius = 28.dp,
         contentPadding = PaddingValues(horizontal = CodexMeterSpacing.lg, vertical = CodexMeterSpacing.sm),
@@ -198,10 +203,11 @@ internal fun HomeMascotCard(
                 state = state,
                 family = family,
                 memory = memory,
-                stage = CatStageMode(level = level, sleepy = HomeMascotChatter.isLateNight(now), now = now),
+                stage = CatStageMode(level = level, sleepy = lateNight, now = now, catsAway = hub != null),
                 line = line,
                 actions = actions,
                 onPeek = { adopting = true },
+                onFed = { hub?.let { it.feedSerial += 1 } },
             )
             MascotHintRow()
         }
@@ -219,7 +225,7 @@ internal fun HomeMascotCard(
 
 /** 把 dp 大小換成 sp，系統字體放大最多只跟到 [MAX_FONT_SCALE] 倍，固定高度的列才不會被撐爆。 */
 @Composable
-private fun cappedSp(sizeDp: Float): androidx.compose.ui.unit.TextUnit {
+internal fun cappedSp(sizeDp: Float): androidx.compose.ui.unit.TextUnit {
     val density = androidx.compose.ui.platform.LocalDensity.current
     val scale = density.fontScale.coerceAtMost(MAX_FONT_SCALE)
     return with(density) { (sizeDp * scale).dp.toSp() }
@@ -293,7 +299,13 @@ private fun AdoptBlackCatDialog(onAdopt: (String) -> Unit, onDismiss: () -> Unit
 }
 
 /** 舞台用的環境：特效等級、橘貓想不想睡、現在幾點（黑貓夜貓子作息用）。 */
-private class CatStageMode(val level: CatEffectsLevel, val sleepy: Boolean, val now: LocalDateTime)
+/** catsAway：2D 真貓模式，貓跑到外面整個首頁去了，陽台上不畫貓、點陽台也點不到貓。 */
+private class CatStageMode(
+    val level: CatEffectsLevel,
+    val sleepy: Boolean,
+    val now: LocalDateTime,
+    val catsAway: Boolean = false,
+)
 
 /** 單行台詞列：固定 28dp 高、只准一行，太長就用「…」收尾；整列可點，報碗況。 */
 @Suppress("FunctionNaming") // Compose 元件慣例用大寫開頭
@@ -342,12 +354,14 @@ private fun CatStage(
     line: String,
     actions: CatActions,
     onPeek: () -> Unit,
+    onFed: () -> Unit = {},
 ) {
     BoxWithConstraints(modifier = Modifier.fillMaxWidth().height(STAGE_HEIGHT)) {
         val unitDp = STAGE_HEIGHT / CANVAS_UNITS
         val stageUnits = maxWidth / unitDp
         val maxX = (stageUnits - CAT_FOOTPRINT_UNITS).coerceAtLeast(0f)
-        val walker = rememberCatWalker(canWalk = stage.level.walks && !stage.sleepy, maxX = maxX)
+        val away = stage.catsAway
+        val walker = rememberCatWalker(canWalk = !away && stage.level.walks && !stage.sleepy, maxX = maxX)
         val black = family.black
         // 黑貓是夜貓子，凌晨 1～6 點才睡
         val blackSleepy = stage.now.hour in BLACK_SLEEP_HOURS
@@ -356,7 +370,7 @@ private fun CatStage(
         // 最佳拍檔：兩隻都睡著時，黑貓靠到橘貓旁邊睡（鏡像座標，離橘貓的家剛好一個間距）
         val sleepTogether = bond.sleepsTogether && stage.sleepy && blackSleepy
         val blackWalker = rememberCatWalker(
-            canWalk = black != null && stage.level.walks && !blackSleepy,
+            canWalk = !away && black != null && stage.level.walks && !blackSleepy,
             maxX = maxX,
             restX = if (sleepTogether) maxX - CatSpacing.MIN_GAP else 0f,
         )
@@ -366,7 +380,8 @@ private fun CatStage(
             family = family,
             walkers = walker to blackWalker,
             blackScreenX = blackX,
-            enabled = black != null && bond.allowsGrooming && stage.level.walks && !stage.sleepy && !blackSleepy,
+            enabled = !away && black != null && bond.allowsGrooming && stage.level.walks &&
+                !stage.sleepy && !blackSleepy,
             onGroomed = actions.groomed,
         )
         val dark = CodexMeterTheme.colors.isDark
@@ -377,6 +392,7 @@ private fun CatStage(
             },
             onFeed = {
                 actions.feed()
+                onFed()
                 walker.goHome()
                 // 黑貓也跑來碗的右邊一起吃
                 if (black != null) blackWalker.walkTo((maxX - BLACK_AT_BOWL_UNITS).coerceIn(0f, maxX))
@@ -397,8 +413,9 @@ private fun CatStage(
                     hitTest = { offsetPx ->
                         stageTarget(
                             unitX = offsetPx / (size.height / CANVAS_UNITS),
-                            catX = walker.x,
-                            blackX = if (black != null) blackX() else null,
+                            // 貓不在陽台上：把牠們的位置丟到很遠，點陽台只會點到碗或空地
+                            catX = if (away) AWAY_X else walker.x,
+                            blackX = if (black != null && !away) blackX() else null,
                             peekFrom = if (!memory.blackAdopted) stageUnits - PEEK_HIT_UNITS else null,
                         )
                     },
@@ -424,7 +441,11 @@ private fun CatStage(
                     scale(unit, unit, pivot = Offset.Zero) { drawPeekingEars(stageUnits, CatCoat.night(dark)) }
                 }
             }
-            if (black != null) {
+            // 2D 真貓的「陽台地板」：外面那層貓加菜時會跳回這裡
+            if (away) {
+                Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(1.dp).catPerch(BALCONY_PERCH))
+            }
+            if (black != null && !away) {
                 QuotaCat(
                     mood = HomeMascotMood.Waiting,
                     interaction = black,
@@ -449,7 +470,8 @@ private fun CatStage(
                 interaction = family.ginger,
                 sleepy = stage.sleepy,
                 idleAnimations = stage.level.idleAnimations,
-                walkX = { walker.x },
+                // 貓不在陽台：只畫碗（貓畫到畫布外面去）
+                walkX = { if (away) AWAY_X else walker.x },
                 facingLeft = walker.facingLeft,
                 snack = actions.snack,
                 modifier = Modifier.fillMaxSize(),
@@ -910,3 +932,26 @@ private const val BOWL_HIT_RIGHT = 64f
 private const val AT_HOME_UNITS = 2f
 private const val WALK_BOB_FREQUENCY = 0.6f
 private const val WALK_BOB_HEIGHT = 1.5f
+
+/** 2D 真貓模式時，把陽台的嘴巴、動作、睏不睏同步到聯絡簿；Q 版模式回 null（貓留在陽台）。 */
+@Composable
+private fun rememberHubSync(
+    family: CatFamilyInteractions,
+    actions: CatActions,
+    level: CatEffectsLevel,
+    lateNight: Boolean,
+    now: LocalDateTime,
+): HomeCatHub? {
+    val hub = LocalHomeCatHub.current.takeIf { LocalCatStyle.current == CatStyle.REAL_2D }
+    SideEffect {
+        hub?.family = family
+        hub?.actions = actions
+        hub?.gingerSleepy = lateNight
+        hub?.blackSleepy = now.hour in BLACK_SLEEP_HOURS
+        hub?.level = level
+    }
+    return hub
+}
+
+/** 貓不在陽台時的假座標：遠到點不到、畫在畫布外面看不到。 */
+private const val AWAY_X = -10_000f

@@ -164,6 +164,7 @@ data class SettingsColorStyle(
     val colorTheme: ColorTheme = ColorTheme.AIR_GLASS,
     val oledBlack: Boolean = false,
     val widgetOpacity: WidgetOpacity = WidgetOpacity.BALANCED,
+    val catStyle: com.kmnexus.codexmeter.domain.theme.CatStyle = com.kmnexus.codexmeter.domain.theme.CatStyle.REAL_2D,
 )
 
 /** Reschedules the background refresh worker when the interval changes (0 minutes = cancel/manual). */
@@ -588,6 +589,7 @@ class SettingsViewModel(
             if (next.colorTheme != before.colorTheme) appearancePreferenceStore.setColorTheme(next.colorTheme)
             if (next.oledBlack != before.oledBlack) appearancePreferenceStore.setOledBlack(next.oledBlack)
             // 小工具重畫由 App 層盯著這個設定處理（見 CodexMeterApp），這裡只負責存
+            if (next.catStyle != before.catStyle) appearancePreferenceStore.setCatStyle(next.catStyle)
             if (next.widgetOpacity != before.widgetOpacity) {
                 appearancePreferenceStore.setWidgetOpacity(next.widgetOpacity)
             }
@@ -684,6 +686,7 @@ class SettingsViewModel(
                     colorTheme = appearancePreferenceStore.colorTheme.first(),
                     oledBlack = appearancePreferenceStore.oledBlack.first(),
                     widgetOpacity = appearancePreferenceStore.widgetOpacity.first(),
+                    catStyle = appearancePreferenceStore.catStyle.first(),
                 )
             }.onSuccess { style ->
                 update { state -> state.copy(appearance = state.appearance.copy(colorStyle = style)) }

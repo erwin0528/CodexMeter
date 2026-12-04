@@ -1,5 +1,7 @@
 package com.kmnexus.codexmeter.ui.home
 
+import com.kmnexus.codexmeter.domain.theme.CatStyle
+import androidx.compose.runtime.CompositionLocalProvider
 import com.kmnexus.codexmeter.ui.LocalNow
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
@@ -151,6 +153,15 @@ fun HomeScreen(
             )
         },
     ) {
+    // 2D 真貓：整個首頁是貓的遊樂場，每張卡片的上緣都是平台
+    val realCats = LocalCatStyle.current == CatStyle.REAL_2D
+    val perches = remember { CatPerchRegistry() }
+    val catHub = remember { HomeCatHub() }
+    CompositionLocalProvider(
+        LocalCatPerches provides perches.takeIf { realCats },
+        LocalHomeCatHub provides catHub.takeIf { realCats },
+    ) {
+    Box(modifier = Modifier.fillMaxSize()) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -180,6 +191,7 @@ fun HomeScreen(
         } else {
             val mascotState = HomeMascotMoodResolver.resolve(uiState.contentStatus, uiState.quotaCards, Instant.now())
             HomeMascotCard(
+                modifier = Modifier.catPerch("mascot"),
                 state = mascotState,
                 bowl = uiState.account?.localAccountId?.let { id ->
                     MascotBowlSnapshot(id.value, uiState.account.displayName, mascotState.remainingPercent)
@@ -191,13 +203,15 @@ fun HomeScreen(
             if (uiState.quotaCards.isNotEmpty()) {
                 // 舊資料整塊調淡（只改透明度，不改大小，版面不會跳）
                 val stale = DataFreshness.isStale(uiState.refresh.lastSuccessfulRefreshAt, LocalNow.current())
-                Box(modifier = Modifier.alpha(if (stale) STALE_ALPHA else 1f)) {
+                Box(modifier = Modifier.alpha(if (stale) STALE_ALPHA else 1f).catPerch("quota")) {
                     HomeQuotaCards(
                         quotaCards = uiState.quotaCards,
                     )
                 }
                 var showTrendDetail by rememberSaveable { mutableStateOf(false) }
-                HomeTrendCard(trend = uiState.trend, onClick = { showTrendDetail = true })
+                Box(modifier = Modifier.catPerch("trend")) {
+                    HomeTrendCard(trend = uiState.trend, onClick = { showTrendDetail = true })
+                }
                 if (showTrendDetail) {
                     HomeTrendDetailSheet(trend = uiState.trend, onDismiss = { showTrendDetail = false })
                 }
@@ -221,6 +235,9 @@ fun HomeScreen(
         }
 
         Spacer(modifier = Modifier.height(CodexMeterSpacing.bottomNavigationClearance))
+    }
+    if (realCats) HomePerchCats(floorInset = CodexMeterSpacing.bottomNavigationClearance)
+    }
     }
     }
 }

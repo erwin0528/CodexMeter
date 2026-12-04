@@ -19,6 +19,7 @@ import java.time.LocalDate
 import com.kmnexus.codexmeter.domain.quota.WorkdayMode
 import com.kmnexus.codexmeter.domain.theme.AppearancePreferenceStore
 import com.kmnexus.codexmeter.domain.theme.CatEffectsLevel
+import com.kmnexus.codexmeter.domain.theme.CatStyle
 import com.kmnexus.codexmeter.domain.theme.ColorTheme
 import com.kmnexus.codexmeter.domain.theme.WidgetOpacity
 import com.kmnexus.codexmeter.domain.theme.ThemeMode
@@ -71,6 +72,13 @@ class AppearancePreferences(
 
     override suspend fun setWidgetOpacity(opacity: WidgetOpacity) {
         dataStore.edit { it[Keys.WIDGET_OPACITY] = opacity.storageValue }
+    }
+
+    override val catStyle: Flow<CatStyle> =
+        dataStore.data.map { prefs -> CatStyle.fromStorage(prefs[Keys.CAT_STYLE]) }
+
+    override suspend fun setCatStyle(style: CatStyle) {
+        dataStore.edit { it[Keys.CAT_STYLE] = style.storageValue }
     }
 
     override val memory: Flow<CatMemory> = dataStore.data.map { prefs -> prefs.toCatMemory() }
@@ -159,6 +167,7 @@ class AppearancePreferences(
         val COLOR_THEME = stringPreferencesKey("color_theme")
         val OLED_BLACK = booleanPreferencesKey("oled_black")
         val WIDGET_OPACITY = stringPreferencesKey("widget_opacity")
+        val CAT_STYLE = stringPreferencesKey("cat_style")
         val CAT_FEEDS = intPreferencesKey("cat_feed_count")
         val CAT_PETS = intPreferencesKey("cat_pet_count")
         val CAT_DAYS = intPreferencesKey("cat_days_visited")

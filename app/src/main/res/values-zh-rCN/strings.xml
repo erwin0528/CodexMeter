@@ -639,4 +639,8 @@
     <string name="settings_widget_opacity_glassy">通透</string>
     <string name="settings_widget_opacity_balanced">平衡</string>
     <string name="settings_widget_opacity_high">高对比</string>
+    <!-- 貓咪畫風：2D 真貓（預設）／原本的 Q 版直立貓 -->
+    <string name="settings_cat_style_title">猫咪画风</string>
+    <string name="settings_cat_style_real">2D 真猫</string>
+    <string name="settings_cat_style_classic">Q 版直立</string>
 </resources>

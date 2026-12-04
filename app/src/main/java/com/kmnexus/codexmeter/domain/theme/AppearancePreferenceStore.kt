@@ -27,4 +27,8 @@ interface AppearancePreferenceStore {
     /** 桌面小工具底板透明度；預設 BALANCED（原本的樣子）。 */
     val widgetOpacity: Flow<WidgetOpacity> get() = flowOf(WidgetOpacity.BALANCED)
     suspend fun setWidgetOpacity(opacity: WidgetOpacity) = Unit
+
+    /** 貓咪畫風；預設 2D 真貓。 */
+    val catStyle: Flow<CatStyle> get() = flowOf(CatStyle.REAL_2D)
+    suspend fun setCatStyle(style: CatStyle) = Unit
 }

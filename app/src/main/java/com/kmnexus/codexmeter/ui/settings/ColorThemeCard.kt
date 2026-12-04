@@ -28,13 +28,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import com.kmnexus.codexmeter.R
+import com.kmnexus.codexmeter.domain.theme.CatStyle
 import com.kmnexus.codexmeter.domain.theme.ColorTheme
 import com.kmnexus.codexmeter.domain.theme.WidgetOpacity
 import com.kmnexus.codexmeter.ui.theme.CodexMeterSpacing
 import com.kmnexus.codexmeter.ui.theme.CodexMeterTheme
 import com.kmnexus.codexmeter.ui.theme.codexMeterPalette
 
-/** 配色主題（六個色票）、深色純黑開關、小工具底板透明度。 */
+/** 配色主題（六個色票）、深色純黑開關、貓咪畫風、小工具底板透明度。 */
 @Suppress("FunctionNaming", "LongMethod") // Compose 元件；三個外觀設定放同一張卡比較好對照
 @Composable
 internal fun ColorThemeCard(style: SettingsColorStyle, onChanged: (SettingsColorStyle) -> Unit) {
@@ -70,6 +71,19 @@ internal fun ColorThemeCard(style: SettingsColorStyle, onChanged: (SettingsColor
                 }
                 Switch(checked = style.oledBlack, onCheckedChange = { onChanged(style.copy(oledBlack = it)) })
             }
+            Text(
+                text = stringResource(R.string.settings_cat_style_title),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            SegmentedChoice(
+                options = listOf(
+                    CatStyle.REAL_2D to R.string.settings_cat_style_real,
+                    CatStyle.CLASSIC to R.string.settings_cat_style_classic,
+                ),
+                selected = style.catStyle,
+                onSelected = { onChanged(style.copy(catStyle = it)) },
+            )
             Text(
                 text = stringResource(R.string.settings_widget_opacity_title),
                 style = MaterialTheme.typography.titleSmall,

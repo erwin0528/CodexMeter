@@ -1,5 +1,6 @@
 package com.kmnexus.codexmeter
 
+import com.kmnexus.codexmeter.domain.theme.CatStyle
 import com.kmnexus.codexmeter.domain.theme.ColorTheme
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -29,18 +30,19 @@ class MainActivity : ComponentActivity() {
             val catEffects by codexMeterApp.appearancePreferenceStore.catEffects
                 .collectAsStateWithLifecycle(initialValue = com.kmnexus.codexmeter.domain.theme.CatEffectsLevel.FULL)
 
-            val (colorTheme, oledBlack) = codexMeterApp.appearancePreferenceStore.collectColorStyle()
+            val look = codexMeterApp.appearancePreferenceStore.collectLook()
 
             SyncSystemBars(darkAppearance)
 
             CodexMeterTheme(
                 themeMode = themeMode,
                 fontScheme = CodexMeterFontScheme.MonoFocusGeistMono,
-                colorTheme = colorTheme,
-                oledBlack = oledBlack,
+                colorTheme = look.colorTheme,
+                oledBlack = look.oledBlack,
             ) {
               androidx.compose.runtime.CompositionLocalProvider(
                   com.kmnexus.codexmeter.ui.home.LocalCatEffects provides catEffects,
+                  com.kmnexus.codexmeter.ui.home.LocalCatStyle provides look.catStyle,
                   com.kmnexus.codexmeter.ui.home.LocalCatMemoryStore provides codexMeterApp.catMemoryStore,
               ) {
                 CodexMeterNavHost(
@@ -92,11 +94,13 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-/** 配色主題＋OLED 純黑，兩個設定一起讀。 */
+/** 外觀設定：配色主題、OLED 純黑、貓咪畫風，一起讀。 */
+private data class Look(val colorTheme: ColorTheme, val oledBlack: Boolean, val catStyle: CatStyle)
+
 @androidx.compose.runtime.Composable
-private fun com.kmnexus.codexmeter.domain.theme.AppearancePreferenceStore.collectColorStyle():
-    Pair<ColorTheme, Boolean> {
+private fun com.kmnexus.codexmeter.domain.theme.AppearancePreferenceStore.collectLook(): Look {
     val theme by colorTheme.collectAsStateWithLifecycle(initialValue = ColorTheme.AIR_GLASS)
     val oled by oledBlack.collectAsStateWithLifecycle(initialValue = false)
-    return theme to oled
+    val style by catStyle.collectAsStateWithLifecycle(initialValue = CatStyle.REAL_2D)
+    return Look(theme, oled, style)
 }

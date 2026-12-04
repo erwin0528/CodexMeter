@@ -18,7 +18,7 @@ import java.util.Locale
 
 /**
  * 7 天卡標題下的兩行預測：週額度「照這節奏重置時剩多少」、短額度「每小時用多少、會不會浪費」。
- * 只要有那種額度，該行就一定佔 18dp（資料還沒到也顯示「收集中」），卡片高度不會跳。
+ * 只要有那種額度，該行就一定佔 22dp（資料還沒到也顯示「收集中」），卡片高度不會跳。
  */
 @Suppress("FunctionNaming") // Compose 元件慣例用大寫開頭
 @Composable
@@ -39,7 +39,8 @@ internal fun TrendForecastRows(trend: HomeTrendUi) {
 private fun ForecastRow(text: String, color: Color) {
     Text(
         text = text,
-        style = MaterialTheme.typography.bodySmall,
+        // 字級用 dp 換算、最多跟著系統放大 1.2 倍：系統字放很大時固定高度的列才不會把字切掉
+        style = MaterialTheme.typography.bodySmall.copy(fontSize = cappedSp(FONT_DP), lineHeight = cappedSp(LINE_DP)),
         color = color,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
@@ -67,4 +68,6 @@ private fun burnColor(burn: BurnRate.Forecast?): Color = when (burn?.verdict) {
     else -> MaterialTheme.colorScheme.onSurfaceVariant
 }
 
-private val ROW_HEIGHT = 18.dp
+private val ROW_HEIGHT = 22.dp
+private const val FONT_DP = 12f
+private const val LINE_DP = 16f
