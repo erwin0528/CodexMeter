@@ -106,7 +106,10 @@ class QuotaAnalyticsTest {
             day.plusSeconds(20_000) to 100, // 重置回升不算用掉
         )
         val cells = UsageHeatmap.build(listOf(bowl), today, zone)
-        assertEquals(UsageHeatmap.WEEKS * 7, cells.size)
+        // 每欄是完整的一週（從週一開始），最後一格是今天
+        assertEquals(java.time.DayOfWeek.MONDAY, cells.first().date.dayOfWeek)
+        assertEquals(today, cells.last().date)
+        assertTrue(cells.size in (UsageHeatmap.WEEKS - 1) * 7 + 1..UsageHeatmap.WEEKS * 7)
         val last = cells.last()
         assertEquals(today, last.date)
         assertEquals(97, last.usedPercent)

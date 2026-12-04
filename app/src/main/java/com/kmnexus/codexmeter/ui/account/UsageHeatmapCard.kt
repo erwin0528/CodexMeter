@@ -52,6 +52,7 @@ internal fun UsageHeatmapCard(cells: List<UsageHeatmap.Cell>) {
                     (size.height - gap * (DAYS - 1)) / DAYS,
                 )
                 cells.forEachIndexed { index, day ->
+                    // 第一格一定是星期一，所以第幾格 ÷ 7 就是第幾週；橫列是星期幾（上面週一、下面週日）
                     val column = index / DAYS
                     val row = day.date.dayOfWeek.value - 1
                     val topLeft = Offset(column * (cell + gap), row * (cell + gap))

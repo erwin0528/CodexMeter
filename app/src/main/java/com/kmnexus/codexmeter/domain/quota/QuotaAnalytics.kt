@@ -121,16 +121,18 @@ object UsageHeatmap {
     data class Cell(val date: LocalDate, val usedPercent: Int, val clearedBowls: Int)
 
     const val WEEKS = 12
-    private const val DAYS_PER_WEEK = 7
     private const val CLEARED_AT_MOST = 5
     private const val FULL = 100
 
     /** @param series 每個帳號一串（時間, 剩餘 %），照時間排好或沒排都可以。 */
     fun build(series: List<List<Pair<Instant, Int>>>, today: LocalDate, zone: ZoneId): List<Cell> {
-        val start = today.minusDays((WEEKS * DAYS_PER_WEEK - 1).toLong())
+        // 從 11 週前的星期一開始，畫到今天為止：每一直欄剛好是一個「週一到週日」，
+        // 最右邊那欄是這週（還沒過完的日子不畫）
+        val start = today.with(java.time.DayOfWeek.MONDAY).minusWeeks((WEEKS - 1).toLong())
         val usedByAccount = series.map { dailyUsed(it, zone) }
         val clearedByDay = series.flatMap { clearedDays(it, zone) }.groupingBy { it }.eachCount()
-        return (0 until WEEKS * DAYS_PER_WEEK).map { offset ->
+        val days = java.time.temporal.ChronoUnit.DAYS.between(start, today).toInt() + 1
+        return (0 until days).map { offset ->
             val date = start.plusDays(offset.toLong())
             val used = usedByAccount.mapNotNull { it[date] }
             Cell(
