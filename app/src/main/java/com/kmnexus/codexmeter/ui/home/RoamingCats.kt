@@ -291,14 +291,15 @@ private fun BoxScope.RoamingCat(
                 )
             },
     ) {
-        if (LocalCatStyle.current == CatStyle.REAL_2D) {
-            SideCat(
-                coat = coat,
+        if (LocalCatStyle.current == CatStyle.ROUND) {
+            val dark = CodexMeterTheme.colors.isDark
+            RoundCat(
+                palette = if (coat.moon != null) RoundCatPalette.black(dark) else RoundCatPalette.Orange,
                 activity = { state.value.sideActivity(sleepy) },
                 facingRight = { !pose.facingLeft },
                 // 爬牆時走的是 y 方向，步伐照垂直速度算
                 speed = { maxOf(abs(state.value.vx), abs(state.value.vy)) },
-                falling = { state.value.motion == RoamMotion.Air && state.value.vy > SIDE_FALLING_SPEED },
+                purring = { interaction.reaction == HomeMascotReaction.Purr },
                 animate = idleAnimations && !(sleepy && asleep),
                 modifier = Modifier.size(CAT_SIZE),
             )
@@ -345,7 +346,7 @@ private fun BoxScope.RoamBubble(line: String, s: RoamState, bounds: RoamBounds) 
     )
 }
 
-/** 全畫面物理的狀態換成 2D 貓的姿勢：閒著就坐、爬牆和走天花板就是在走路、睡不著的「趴好」是母雞蹲。 */
+/** 全畫面物理的狀態換成麻糬圓貓的動作：閒著就坐、爬牆和走天花板就是在走路、睡不著的「趴好」是母雞蹲。 */
 internal fun RoamState.sideActivity(sleepy: Boolean): CatActivity = when (motion) {
     RoamMotion.Idle -> CatActivity.Sit
     RoamMotion.Walk, RoamMotion.ClimbLeft, RoamMotion.ClimbRight, RoamMotion.Ceiling -> CatActivity.Walk
@@ -381,7 +382,6 @@ internal data class RoamPose(val rotation: Float, val scaleY: Float, val facingL
 }
 
 private val CAT_SIZE: Dp = 52.dp
-private const val SIDE_FALLING_SPEED = 80f
 private val BUBBLE_LEAD: Dp = 20.dp
 private val BUBBLE_HEIGHT: Dp = 26.dp
 private val BUBBLE_MAX_WIDTH: Dp = 220.dp

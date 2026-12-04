@@ -186,7 +186,7 @@ internal fun HomeMascotCard(
     val line = speaking?.second?.line?.let { reactionText(it) } ?: moodLine
     val speakerDot = speakerDotColor(family, speaking?.first, CodexMeterTheme.colors.isDark)
     val actions = rememberCatActions(family, memoryStore, memory, state, scope)
-    // 2D 真貓：貓不待在陽台，跑到外面整個首頁去；陽台只留碗和台詞列，透過聯絡簿把嘴巴和動作借出去
+    // 麻糬圓貓模式：貓不待在陽台，跑到外面整個首頁去；陽台只留碗和台詞列，透過聯絡簿把嘴巴和動作借出去
     val lateNight = HomeMascotChatter.isLateNight(now)
     val hub = rememberHubSync(family, actions, level, lateNight, now)
     var adopting by rememberSaveable { mutableStateOf(false) }
@@ -299,7 +299,7 @@ private fun AdoptBlackCatDialog(onAdopt: (String) -> Unit, onDismiss: () -> Unit
 }
 
 /** 舞台用的環境：特效等級、橘貓想不想睡、現在幾點（黑貓夜貓子作息用）。 */
-/** catsAway：2D 真貓模式，貓跑到外面整個首頁去了，陽台上不畫貓、點陽台也點不到貓。 */
+/** catsAway：麻糬圓貓模式，貓跑到外面整個首頁去了，陽台上不畫貓、點陽台也點不到貓。 */
 private class CatStageMode(
     val level: CatEffectsLevel,
     val sleepy: Boolean,
@@ -441,7 +441,7 @@ private fun CatStage(
                     scale(unit, unit, pivot = Offset.Zero) { drawPeekingEars(stageUnits, CatCoat.night(dark)) }
                 }
             }
-            // 2D 真貓的「陽台地板」：外面那層貓加菜時會跳回這裡
+            // 麻糬圓貓的「陽台地板」：外面那層貓加菜時會跳回這裡
             if (away) {
                 Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(1.dp).catPerch(BALCONY_PERCH))
             }
@@ -933,7 +933,7 @@ private const val AT_HOME_UNITS = 2f
 private const val WALK_BOB_FREQUENCY = 0.6f
 private const val WALK_BOB_HEIGHT = 1.5f
 
-/** 2D 真貓模式時，把陽台的嘴巴、動作、睏不睏同步到聯絡簿；Q 版模式回 null（貓留在陽台）。 */
+/** 麻糬圓貓模式時，把陽台的嘴巴、動作、睏不睏同步到聯絡簿；Q 版模式回 null（貓留在陽台）。 */
 @Composable
 private fun rememberHubSync(
     family: CatFamilyInteractions,
@@ -942,7 +942,7 @@ private fun rememberHubSync(
     lateNight: Boolean,
     now: LocalDateTime,
 ): HomeCatHub? {
-    val hub = LocalHomeCatHub.current.takeIf { LocalCatStyle.current == CatStyle.REAL_2D }
+    val hub = LocalHomeCatHub.current.takeIf { LocalCatStyle.current == CatStyle.ROUND }
     SideEffect {
         hub?.family = family
         hub?.actions = actions

@@ -101,6 +101,6 @@ private data class Look(val colorTheme: ColorTheme, val oledBlack: Boolean, val 
 private fun com.kmnexus.codexmeter.domain.theme.AppearancePreferenceStore.collectLook(): Look {
     val theme by colorTheme.collectAsStateWithLifecycle(initialValue = ColorTheme.AIR_GLASS)
     val oled by oledBlack.collectAsStateWithLifecycle(initialValue = false)
-    val style by catStyle.collectAsStateWithLifecycle(initialValue = CatStyle.REAL_2D)
+    val style by catStyle.collectAsStateWithLifecycle(initialValue = CatStyle.ROUND)
     return Look(theme, oled, style)
 }

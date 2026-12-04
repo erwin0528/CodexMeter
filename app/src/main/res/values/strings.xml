@@ -639,8 +639,8 @@
     <string name="settings_widget_opacity_glassy">Glassy</string>
     <string name="settings_widget_opacity_balanced">Balanced</string>
     <string name="settings_widget_opacity_high">High contrast</string>
-    <!-- 貓咪畫風：2D 真貓（預設）／原本的 Q 版直立貓 -->
+    <!-- 貓咪畫風：麻糬圓貓（預設）／原本的 Q 版直立貓 -->
     <string name="settings_cat_style_title">Cat style</string>
-    <string name="settings_cat_style_real">2D real cat</string>
+    <string name="settings_cat_style_real">Round mochi cat</string>
     <string name="settings_cat_style_classic">Classic chibi</string>
 </resources>

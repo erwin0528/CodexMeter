@@ -88,7 +88,7 @@ internal const val BALCONY_PERCH = "balcony"
 internal const val FLOOR_PERCH = "floor"
 
 /**
- * 首頁那層 2D 貓：在卡片上緣散步、跳上跳下、坐著、趴著、側躺、理毛、伸懶腰，半夜蜷起來睡。
+ * 首頁那層麻糬圓貓：在卡片上緣散步、跳上跳下、坐著、趴著、側躺、理毛、伸懶腰，半夜蜷起來睡。
  * 疊在整個首頁上，只有貓身上吃得到觸控；捲動時站在卡片上的貓會跟著卡片走。
  * 特效調低就不亂跑（落地趴好）、App 在背景就停、兩隻都睡著時 0 fps。
  */
@@ -152,10 +152,11 @@ internal fun HomePerchCats(floorInset: Dp, modifier: Modifier = Modifier) {
         }
 
         val dark = CodexMeterTheme.colors.isDark
-        if (family.black != null) {
-            PerchingCat(black, CatCoat.night(dark), level, StageCat.Black, actions) { worldOf(null, false) }
+        val anyWorld = { worldOf(null, false) }
+        family.black?.let { mouth ->
+            PerchingCat(black, RoundCatPalette.black(dark), mouth, level, StageCat.Black, actions, anyWorld)
         }
-        PerchingCat(ginger, CatCoat.Ginger, level, StageCat.Ginger, actions) { worldOf(null, false) }
+        PerchingCat(ginger, RoundCatPalette.Orange, family.ginger, level, StageCat.Ginger, actions, anyWorld)
     }
 }
 
@@ -193,7 +194,8 @@ private fun PerchLoop(
 @Composable
 private fun BoxScope.PerchingCat(
     state: MutableState<PerchCat>,
-    coat: CatCoat,
+    palette: RoundCatPalette,
+    mouth: MascotInteraction,
     level: CatEffectsLevel,
     cat: StageCat,
     actions: CatActions,
@@ -235,23 +237,23 @@ private fun BoxScope.PerchingCat(
                 )
             },
     ) {
-        SideCat(
-            coat = coat,
+        RoundCat(
+            palette = palette,
             activity = { state.value.activity },
             facingRight = { state.value.facingRight },
             speed = { abs(state.value.vx) },
-            falling = { state.value.vy > FALLING_SPEED },
+            purring = { mouth.reaction == HomeMascotReaction.Purr },
             animate = level.idleAnimations && !asleep,
             modifier = Modifier.size(CAT_W, CAT_H),
         )
     }
 }
 
-internal val CAT_W: Dp = 56.dp
-internal val CAT_H: Dp = 40.dp
+// 麻糬圓貓是方的：寬高一樣
+internal val CAT_W: Dp = 48.dp
+internal val CAT_H: Dp = 48.dp
 private const val PERCH_INSET = 10f
 private const val WORLD_SLACK = 4_000f
 private const val GINGER_START = 0.2f
 private const val BLACK_START = 0.75f
-private const val FALLING_SPEED = 80f
 private const val NANOS_PER_SECOND = 1_000_000_000f

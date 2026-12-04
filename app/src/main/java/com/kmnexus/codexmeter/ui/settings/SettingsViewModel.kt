@@ -164,7 +164,7 @@ data class SettingsColorStyle(
     val colorTheme: ColorTheme = ColorTheme.AIR_GLASS,
     val oledBlack: Boolean = false,
     val widgetOpacity: WidgetOpacity = WidgetOpacity.BALANCED,
-    val catStyle: com.kmnexus.codexmeter.domain.theme.CatStyle = com.kmnexus.codexmeter.domain.theme.CatStyle.REAL_2D,
+    val catStyle: com.kmnexus.codexmeter.domain.theme.CatStyle = com.kmnexus.codexmeter.domain.theme.CatStyle.ROUND,
 )
 
 /** Reschedules the background refresh worker when the interval changes (0 minutes = cancel/manual). */

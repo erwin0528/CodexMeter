@@ -153,8 +153,8 @@ fun HomeScreen(
             )
         },
     ) {
-    // 2D 真貓：整個首頁是貓的遊樂場，每張卡片的上緣都是平台
-    val realCats = LocalCatStyle.current == CatStyle.REAL_2D
+    // 麻糬圓貓：整個首頁是貓的遊樂場，每張卡片的上緣都是平台
+    val realCats = LocalCatStyle.current == CatStyle.ROUND
     val perches = remember { CatPerchRegistry() }
     val catHub = remember { HomeCatHub() }
     CompositionLocalProvider(
