@@ -128,3 +128,50 @@ class PerchRoamTest {
         assertTrue("missing ${wanted - seen}", seen.containsAll(wanted))
     }
 }
+
+class PerchGoalTest {
+    private val perch = Perch("balcony", 0f, 300f, 200f)
+    private val world = PerchWorld(listOf(perch), 0f, 252f, -1000f, 1000f, 48f, viewTop = 0f, viewBottom = 700f)
+
+    @Test
+    fun `cat walks to its goal then eats facing the bowl`() {
+        val rnd = Random(5)
+        var cat = PerchRoam.meet(
+            PerchCat(perchId = "balcony", x = 10f, y = 200f, activity = CatActivity.Stand, timer = 9f),
+            CatGoal(x = 180f, then = CatActivity.Eat, seconds = 3f, faceX = 260f),
+        )
+        repeat(400) { if (cat.activity != CatActivity.Eat) cat = PerchRoam.step(cat, 0.016f, world, rnd) }
+        assertEquals(CatActivity.Eat, cat.activity)
+        assertEquals(180f, cat.x, 0.01f)
+        assertTrue(cat.facingRight)
+        assertEquals(null, cat.goal)
+    }
+
+    @Test
+    fun `called cat flies to the perch and keeps its appointment`() {
+        val rnd = Random(6)
+        val high = Perch("mascot", 0f, 300f, 40f)
+        val w = PerchWorld(listOf(perch, high), 0f, 252f, -1000f, 1000f, 48f, viewTop = 0f, viewBottom = 700f)
+        var cat = PerchCat(perchId = "mascot", x = 100f, y = 40f, activity = CatActivity.Sit, timer = 9f)
+        cat = PerchRoam.callTo(cat, perch, w, CatGoal(x = 30f, then = CatActivity.Eat, seconds = 3f))
+        repeat(600) { if (cat.activity != CatActivity.Eat) cat = PerchRoam.step(cat, 0.016f, w, rnd) }
+        assertEquals("balcony", cat.perchId)
+        assertEquals(CatActivity.Eat, cat.activity)
+    }
+
+    @Test
+    fun `sleeping cats ignore appointments and pounce`() {
+        val sleeping = PerchCat(perchId = "balcony", x = 10f, y = 200f, activity = CatActivity.Sleep)
+        assertEquals(sleeping, PerchRoam.meet(sleeping, CatGoal(100f, CatActivity.Sit, 1f)))
+        assertEquals(sleeping, PerchRoam.pounce(sleeping, 100f))
+    }
+
+    @Test
+    fun `pounce lands back on the same perch`() {
+        val rnd = Random(7)
+        var cat = PerchRoam.pounce(PerchCat(perchId = "balcony", x = 50f, y = 200f, activity = CatActivity.Stand), 200f)
+        repeat(200) { if (cat.perchId == null) cat = PerchRoam.step(cat, 0.016f, world, rnd) }
+        assertEquals("balcony", cat.perchId)
+        assertTrue(cat.x > 50f)
+    }
+}

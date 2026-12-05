@@ -291,10 +291,12 @@ private fun BoxScope.RoamingCat(
                 )
             },
     ) {
-        if (LocalCatStyle.current == CatStyle.ROUND) {
-            val dark = CodexMeterTheme.colors.isDark
-            RoundCat(
-                palette = if (coat.moon != null) RoundCatPalette.black(dark) else RoundCatPalette.Orange,
+        val style = LocalCatStyle.current
+        if (style != CatStyle.CLASSIC) {
+            StyledCat(
+                style = style,
+                black = coat.moon != null,
+                dark = CodexMeterTheme.colors.isDark,
                 activity = { state.value.sideActivity(sleepy) },
                 facingRight = { !pose.facingLeft },
                 // 爬牆時走的是 y 方向，步伐照垂直速度算

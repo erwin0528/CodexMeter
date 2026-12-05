@@ -51,6 +51,13 @@ data class CatProgress(
     val snackHintShown: Boolean = false,
     /** 上次播週日回顧是哪天，同一個週日只講一次。 */
     val sundayRecapDate: LocalDate? = null,
+    /** 陽台小舖的錢（小魚乾）與買過的擺飾，見 [CatShop]。 */
+    val fishCoins: Int = 0,
+    val trialGranted: Boolean = false,
+    val coinDay: LocalDate? = null,
+    val coinsToday: Int = 0,
+    val ownedDecor: Set<Decor> = emptySet(),
+    val hiddenDecor: Set<Decor> = emptySet(),
 )
 
 /**

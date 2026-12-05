@@ -643,4 +643,21 @@
     <string name="settings_cat_style_title">Cat style</string>
     <string name="settings_cat_style_real">Round mochi cat</string>
     <string name="settings_cat_style_classic">Classic chibi</string>
+    <!-- 水墨貓畫風、陽台小舖（虛擬小魚乾買擺飾） -->
+    <string name="settings_cat_style_ink">Ink wash</string>
+    <string name="cat_shop_title">Balcony shop</string>
+    <string name="cat_shop_open">Balcony shop · %1$d dried fish</string>
+    <string name="cat_shop_balance">You have %1$d dried fish</string>
+    <string name="cat_shop_hint">Earned by feeding, petting and clearing a bowl before reset (up to %1$d a day). Purely virtual, no real money.</string>
+    <string name="cat_shop_buy">%1$d</string>
+    <string name="cat_shop_owned_shown">On the balcony</string>
+    <string name="cat_shop_owned_hidden">Put away</string>
+    <string name="cat_shop_not_enough">Need more</string>
+    <string name="decor_plant">Catnip pot</string>
+    <string name="decor_lantern">Night lantern</string>
+    <string name="decor_cat_bed">Cat bed</string>
+    <string name="decor_fish_cushion">Fish cushion</string>
+    <string name="decor_scratch_post">Scratching post</string>
+    <string name="decor_star_garland">Star garland</string>
+    <string name="decor_box_castle">Box castle</string>
 </resources>

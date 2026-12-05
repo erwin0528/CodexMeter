@@ -56,6 +56,9 @@ object CatQuotaEvents {
             if (clutch) add(Keepsake.GOLD_RIM)
             if (allClear) add(Keepsake.BOX)
         }
-        return memory.copy(events = events).withKeepsakes(extra)
+        val withEvents = memory.copy(events = events).withKeepsakes(extra)
+        // 壓線清光一碗：額外給一包小魚乾（陽台小舖用）
+        val today = now.atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+        return if (clutch) CatShop.earn(withEvents, CatShop.CLEAR_REWARD, today) else withEvents
     }
 }

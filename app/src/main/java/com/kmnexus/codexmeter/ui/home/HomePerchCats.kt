@@ -39,11 +39,13 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
 import com.kmnexus.codexmeter.domain.cat.CatActivity
+import com.kmnexus.codexmeter.domain.cat.CatBond
 import com.kmnexus.codexmeter.domain.cat.Perch
 import com.kmnexus.codexmeter.domain.cat.PerchCat
 import com.kmnexus.codexmeter.domain.cat.PerchRoam
 import com.kmnexus.codexmeter.domain.cat.PerchWorld
 import com.kmnexus.codexmeter.domain.theme.CatEffectsLevel
+import com.kmnexus.codexmeter.domain.theme.CatStyle
 import com.kmnexus.codexmeter.ui.theme.CodexMeterTheme
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -79,6 +81,17 @@ internal class HomeCatHub {
 
     /** 每加一次菜 +1：外面的貓聽到就跳回陽台吃。 */
     var feedSerial by mutableIntStateOf(0)
+
+    /** 每換一次點心 +1：會有一隻貓過去聞聞看。 */
+    var snackSerial by mutableIntStateOf(0)
+
+    /** 陽台大碗在畫面上的位置（根座標、像素）：貓要走到碗邊吃。 */
+    var bowlRect by mutableStateOf<Rect?>(null)
+
+    /** 碗裡剩多少（0～1）：碗空了貓會過去坐著盯碗。 */
+    var bowlFill by mutableStateOf(1f)
+
+    var bond by mutableStateOf(CatBond.NEW_ROOMMATES)
 }
 
 internal val LocalHomeCatHub = staticCompositionLocalOf<HomeCatHub?> { null }
@@ -143,20 +156,26 @@ internal fun HomePerchCats(floorInset: Dp, modifier: Modifier = Modifier) {
         PerchLoop(ginger, foreground, hub.gingerSleepy || settle) { s -> worldOf(black.value.takeIf { blackHere }, s) }
         if (blackHere) PerchLoop(black, foreground, hub.blackSleepy || settle) { s -> worldOf(ginger.value, s) }
 
-        // 加菜：兩隻都跳回陽台
-        LaunchedEffect(hub.feedSerial) {
-            if (hub.feedSerial == 0) return@LaunchedEffect
-            val balcony = perches.firstOrNull { it.id == BALCONY_PERCH } ?: return@LaunchedEffect
-            ginger.value = PerchRoam.callTo(ginger.value, balcony, worldOf(null, false))
-            if (blackHere) black.value = PerchRoam.callTo(black.value, balcony, worldOf(null, false))
-        }
-
-        val dark = CodexMeterTheme.colors.isDark
         val anyWorld = { worldOf(null, false) }
+        val emotes = remember { CatEmotes() }
+        // 加菜、換點心、碗空了、兩隻一起玩：交給總指揮
+        val cats = HomeCats(
+            ginger = ginger,
+            black = black.takeIf { blackHere },
+            emotes = emotes,
+            perches = { perches },
+            world = anyWorld,
+            bowlCenterX = { hub.bowlRect?.let { (it.center.x - origin.x) / density.density } },
+        )
+        HomeCatDirector(cats, hub, active = foreground && level.walks)
+
+        val look = CatLook(LocalCatStyle.current, CodexMeterTheme.colors.isDark, level)
         family.black?.let { mouth ->
-            PerchingCat(black, RoundCatPalette.black(dark), mouth, level, StageCat.Black, actions, anyWorld)
+            PerchingCat(black, look, black = true, mouth, StageCat.Black, actions, anyWorld)
+            EmoteBubble(emotes.black, black)
         }
-        PerchingCat(ginger, RoundCatPalette.Orange, family.ginger, level, StageCat.Ginger, actions, anyWorld)
+        PerchingCat(ginger, look, black = false, family.ginger, StageCat.Ginger, actions, anyWorld)
+        EmoteBubble(emotes.ginger, ginger)
     }
 }
 
@@ -194,9 +213,9 @@ private fun PerchLoop(
 @Composable
 private fun BoxScope.PerchingCat(
     state: MutableState<PerchCat>,
-    palette: RoundCatPalette,
+    look: CatLook,
+    black: Boolean,
     mouth: MascotInteraction,
-    level: CatEffectsLevel,
     cat: StageCat,
     actions: CatActions,
     world: () -> PerchWorld,
@@ -237,19 +256,24 @@ private fun BoxScope.PerchingCat(
                 )
             },
     ) {
-        RoundCat(
-            palette = palette,
+        StyledCat(
+            style = look.style,
+            black = black,
+            dark = look.dark,
             activity = { state.value.activity },
             facingRight = { state.value.facingRight },
             speed = { abs(state.value.vx) },
             purring = { mouth.reaction == HomeMascotReaction.Purr },
-            animate = level.idleAnimations && !asleep,
+            animate = look.level.idleAnimations && !asleep,
             modifier = Modifier.size(CAT_W, CAT_H),
         )
     }
 }
 
-// 麻糬圓貓是方的：寬高一樣
+/** 畫風、深淺色、特效等級：兩隻貓共用。 */
+private class CatLook(val style: CatStyle, val dark: Boolean, val level: CatEffectsLevel)
+
+// 麻糬圓貓、水墨貓都是方的：寬高一樣
 internal val CAT_W: Dp = 48.dp
 internal val CAT_H: Dp = 48.dp
 private const val PERCH_INSET = 10f

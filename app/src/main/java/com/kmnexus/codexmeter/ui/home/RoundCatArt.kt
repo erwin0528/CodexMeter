@@ -148,7 +148,7 @@ internal class RoundCatClock {
 }
 
 /** 每種動作的壓扁、拉長比例（寬、高）。閒著的動作再疊上呼吸起伏。 */
-private fun squash(activity: CatActivity, breath: Float): Pair<Float, Float> = when (activity) {
+internal fun squash(activity: CatActivity, breath: Float): Pair<Float, Float> = when (activity) {
     CatActivity.Crouch -> 1.14f to 0.85f
     CatActivity.Air -> 0.89f to 1.14f
     CatActivity.Land -> 1.16f to 0.83f
@@ -157,6 +157,11 @@ private fun squash(activity: CatActivity, breath: Float): Pair<Float, Float> = w
     CatActivity.Stretch -> 1.15f to 0.88f
     CatActivity.Lie -> 1.12f to 0.86f
     CatActivity.Loaf -> 1.06f to 0.92f
+    // 吃飯：低頭一下一下地啃（比呼吸快四倍的小起伏）
+    CatActivity.Eat -> {
+        val bite = sin(breath * 8f * PI.toFloat()) * 0.04f
+        (1.06f + bite) to (0.9f - bite)
+    }
     else -> {
         val br = sin(breath * 2f * PI.toFloat()) * 0.028f
         (1f - br) to (1f + br)
@@ -195,7 +200,7 @@ internal fun DrawScope.drawRoundCat(
     }
 }
 
-private val SQUINT = setOf(CatActivity.Groom, CatActivity.Lie, CatActivity.Loaf, CatActivity.Stretch)
+private val SQUINT = setOf(CatActivity.Groom, CatActivity.Lie, CatActivity.Loaf, CatActivity.Stretch, CatActivity.Eat)
 
 /** 睡覺：整隻縮成一顆麻糬，只剩一條彎彎的閉眼。 */
 private fun DrawScope.drawSleepingMochi(cache: RoundCatPathCache, p: RoundCatPalette) {

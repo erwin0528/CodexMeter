@@ -12,6 +12,7 @@ import androidx.lifecycle.compose.currentStateAsState
 import com.kmnexus.codexmeter.R
 import com.kmnexus.codexmeter.domain.cat.CatMemory
 import com.kmnexus.codexmeter.domain.cat.CatMemoryStore
+import com.kmnexus.codexmeter.domain.cat.CatShop
 import com.kmnexus.codexmeter.domain.cat.CatName
 import com.kmnexus.codexmeter.domain.cat.CatSnack
 import com.kmnexus.codexmeter.domain.cat.groomed
@@ -99,7 +100,9 @@ internal fun rememberCatActions(
             }
             scope.launch {
                 store.update { memory ->
-                    memory.fed().sharedMealIfTogether().spoke(line.id).let {
+                    // 加菜順便掉一點小魚乾（陽台小舖用，每天有上限）
+                    val paid = CatShop.earn(memory.fed(), CatShop.FEED_REWARD, java.time.LocalDate.now())
+                    paid.sharedMealIfTogether().spoke(line.id).let {
                         if (teachSnack) it.copy(progress = it.progress.copy(snackHintShown = true)) else it
                     }
                 }
@@ -120,7 +123,11 @@ internal fun rememberCatActions(
                     other.say(HomeMascotReaction.Talk, BlackCatLines.jealousLine(jealous))
                 }
             }
-            scope.launch { store.update { it.petted().nightPlayIf(cat) } }
+            scope.launch {
+                store.update {
+                    CatShop.earn(it.petted(), CatShop.PET_REWARD, java.time.LocalDate.now()).nightPlayIf(cat)
+                }
+            }
         },
         purr = { cat ->
             val line = if (cat == StageCat.Black) BlackCatLines.purrLine else HomeMascotLine(R.string.home_mascot_purr)

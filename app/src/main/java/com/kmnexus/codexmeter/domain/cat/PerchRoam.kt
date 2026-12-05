@@ -15,13 +15,16 @@ data class Perch(val id: String, val left: Float, val right: Float, val y: Float
 /** 貓在做什麼。決定怎麼動，也決定畫成什麼姿勢。 */
 enum class CatActivity {
     Stand, Walk, Trot, Sit, Loaf, Lie, Sleep, Groom, Stretch, Crouch, Air, Land, Dragged,
+
+    /** 低頭吃碗裡的東西。 */
+    Eat,
     ;
 
     /** 靜態的休息姿勢：不用移動，只等計時器。 */
     val resting: Boolean get() = this in RESTING
 
     private companion object {
-        val RESTING = setOf(Stand, Sit, Loaf, Lie, Sleep, Groom, Stretch)
+        val RESTING = setOf(Stand, Sit, Loaf, Lie, Sleep, Groom, Stretch, Eat)
     }
 }
 
@@ -41,7 +44,15 @@ data class PerchCat(
     val timer: Float = 1f,
     /** 正要跳去的平台；落地時優先認它（跳到一半卡片捲走了就照物理掉到別的地方）。 */
     val targetPerch: String? = null,
+    /** 跟人有約（去吃飯、去找另一隻貓）：走到那裡就做約好的事。 */
+    val goal: CatGoal? = null,
 )
+
+/**
+ * 一個「走過去做某件事」的約定：走到 x（貓的左邊界），轉身面向 faceX，然後 then 這個動作做 seconds 秒。
+ * 吃飯、兩隻貓並排坐、互蹭、幫對方理毛都是靠這個。
+ */
+data class CatGoal(val x: Float, val then: CatActivity, val seconds: Float, val faceX: Float? = null)
 
 /** 一步模擬需要的環境：平台、畫面範圍、貓的寬度、是不是該睡了。 */
 class PerchWorld(
@@ -110,6 +121,8 @@ object PerchRoam {
     /** 醒著站在平台上；c.timer 已經扣過這一步的時間。 */
     private fun awake(c: PerchCat, dt: Float, perch: Perch, w: PerchWorld, random: Random): PerchCat {
         val done = c.timer <= 0f
+        // 有約就先赴約（跳躍、落地中的那一下做完再說）
+        if (c.goal != null && c.activity !in BUSY) return pursue(c, c.goal, dt, perch, w)
         return when (c.activity) {
             CatActivity.Walk, CatActivity.Trot -> walk(c, dt, perch, w, random)
             CatActivity.Crouch -> if (done) launch(c, w) else c
@@ -117,6 +130,26 @@ object PerchRoam {
             CatActivity.Air, CatActivity.Dragged -> idle(c, random)
             else -> if (done) decide(c, perch, w, random) else c
         }
+    }
+
+    /** 往約定的地方走（遠就小跑），到了就轉身做約好的事。 */
+    private fun pursue(c: PerchCat, goal: CatGoal, dt: Float, perch: Perch, w: PerchWorld): PerchCat {
+        val (lo, hi) = standRange(perch, w)
+        val gx = goal.x.coerceIn(lo, hi)
+        val dx = gx - c.x
+        if (abs(dx) <= ARRIVE) {
+            val face = goal.faceX?.let { it > gx } ?: c.facingRight
+            return c.copy(x = gx, vx = 0f, activity = goal.then, timer = goal.seconds, facingRight = face, goal = null)
+        }
+        val speed = if (abs(dx) > TROT_DISTANCE) TROT else WALK
+        val step = (speed * dt).coerceAtMost(abs(dx))
+        return c.copy(
+            x = c.x + step * kotlin.math.sign(dx),
+            vx = speed * kotlin.math.sign(dx),
+            facingRight = dx > 0f,
+            activity = if (speed == TROT) CatActivity.Trot else CatActivity.Walk,
+            timer = 1f,
+        )
     }
 
     /** 睡覺：在地上就先趴、再蜷起來睡，不再亂跑。 */
@@ -332,17 +365,56 @@ object PerchRoam {
         if (c.perchId == null || c.activity == CatActivity.Sleep) {
             c
         } else {
-            c.copy(perchId = null, activity = CatActivity.Air, vx = 0f, vy = -HOP_VY, targetPerch = c.perchId)
+            c.copy(
+                perchId = null,
+                activity = CatActivity.Air,
+                vx = 0f,
+                vy = -HOP_VY,
+                targetPerch = c.perchId,
+                goal = null,
+            )
         }
 
-    /** 叫貓跳去某個平台（例如加菜時跳回陽台）。睡著、在空中不理。 */
-    fun callTo(c: PerchCat, target: Perch, w: PerchWorld): PerchCat {
-        val ignores = c.perchId == null || c.activity == CatActivity.Sleep || c.perchId == target.id
-        return if (ignores) c else crouchFor(c, target, w)
+    /**
+     * 叫貓去某個平台（例如加菜時回陽台），可以順便帶一個約定（到了之後走去碗邊吃）。
+     * 睡著、在空中、被拎著不理；已經在那個平台上就直接赴約。
+     */
+    fun callTo(c: PerchCat, target: Perch, w: PerchWorld, goal: CatGoal? = null): PerchCat = when {
+        c.perchId == null || c.activity == CatActivity.Sleep -> c
+        c.perchId == target.id -> c.copy(goal = goal ?: c.goal)
+        else -> crouchFor(c, target, w).copy(goal = goal)
+    }
+
+    /** 直接給一個約定（同一個平台上走過去）。睡著、在空中不理。 */
+    fun meet(c: PerchCat, goal: CatGoal): PerchCat =
+        if (c.perchId == null || c.activity == CatActivity.Sleep) c else c.copy(goal = goal)
+
+    /** 原地往前撲一下（跟另一隻玩的時候）：小小的跳，落回同一個平台。 */
+    fun pounce(c: PerchCat, towardX: Float): PerchCat {
+        if (c.perchId == null || c.activity == CatActivity.Sleep) return c
+        val dir = if (towardX > c.x) 1f else -1f
+        return c.copy(
+            perchId = null,
+            activity = CatActivity.Air,
+            vx = dir * POUNCE_VX,
+            vy = -POUNCE_VY,
+            facingRight = dir > 0f,
+            targetPerch = c.perchId,
+            goal = null,
+        )
     }
 
     fun dragTo(c: PerchCat, x: Float, y: Float, w: PerchWorld): PerchCat =
-        c.copy(perchId = null, x = x, y = y, vx = 0f, vy = 0f, activity = CatActivity.Dragged, targetPerch = null)
+        c.copy(
+            perchId = null,
+            x = x,
+            y = y,
+            vx = 0f,
+            vy = 0f,
+            activity = CatActivity.Dragged,
+            targetPerch = null,
+            goal = null,
+        )
             .finite(w)
 
     fun release(c: PerchCat, vx: Float, vy: Float): PerchCat = c.copy(
@@ -369,6 +441,11 @@ object PerchRoam {
     private fun restSeconds(random: Random) = REST_MIN + random.nextFloat() * REST_EXTRA
     private fun walkSeconds(random: Random) = WALK_MIN + random.nextFloat() * WALK_EXTRA
 
+    private val BUSY = setOf(CatActivity.Crouch, CatActivity.Land, CatActivity.Air, CatActivity.Dragged)
+    private const val ARRIVE = 1.5f
+    private const val TROT_DISTANCE = 90f
+    private const val POUNCE_VX = 120f
+    private const val POUNCE_VY = 280f
     private const val WALK_P = 0.24f
     private const val TROT_P = 0.32f
     private const val JUMP_P = 0.50f

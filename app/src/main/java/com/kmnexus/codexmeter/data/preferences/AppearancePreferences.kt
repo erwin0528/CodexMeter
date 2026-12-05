@@ -19,6 +19,7 @@ import java.time.LocalDate
 import com.kmnexus.codexmeter.domain.quota.WorkdayMode
 import com.kmnexus.codexmeter.domain.theme.AppearancePreferenceStore
 import com.kmnexus.codexmeter.domain.theme.CatEffectsLevel
+import com.kmnexus.codexmeter.domain.cat.Decor
 import com.kmnexus.codexmeter.domain.theme.CatStyle
 import com.kmnexus.codexmeter.domain.theme.ColorTheme
 import com.kmnexus.codexmeter.domain.theme.WidgetOpacity
@@ -114,7 +115,15 @@ class AppearancePreferences(
         displayedKeepsake = Keepsake.fromStorage(this[Keys.DISPLAYED_KEEPSAKE]),
         snackHintShown = this[Keys.SNACK_HINT] ?: false,
         sundayRecapDate = this[Keys.SUNDAY_RECAP]?.toLocalDateOrNull(),
+        fishCoins = this[Keys.FISH_COINS] ?: 0,
+        trialGranted = this[Keys.TRIAL_GRANTED] ?: false,
+        coinDay = this[Keys.COIN_DAY]?.toLocalDateOrNull(),
+        coinsToday = this[Keys.COINS_TODAY] ?: 0,
+        ownedDecor = this[Keys.OWNED_DECOR].toDecorSet(),
+        hiddenDecor = this[Keys.HIDDEN_DECOR].toDecorSet(),
     )
+
+    private fun String?.toDecorSet(): Set<Decor> = this?.split(',')?.mapNotNull(Decor::fromStorage)?.toSet().orEmpty()
 
     private fun Preferences.toCatEvents() = CatPendingEvents(
         widgetFedAt = this[Keys.WIDGET_FED_AT],
@@ -152,6 +161,12 @@ class AppearancePreferences(
         setOrRemove(Keys.DISPLAYED_KEEPSAKE, next.progress.displayedKeepsake?.storageValue)
         this[Keys.SNACK_HINT] = next.progress.snackHintShown
         setOrRemove(Keys.SUNDAY_RECAP, next.progress.sundayRecapDate?.toString())
+        this[Keys.FISH_COINS] = next.progress.fishCoins
+        this[Keys.TRIAL_GRANTED] = next.progress.trialGranted
+        setOrRemove(Keys.COIN_DAY, next.progress.coinDay?.toString())
+        this[Keys.COINS_TODAY] = next.progress.coinsToday
+        this[Keys.OWNED_DECOR] = next.progress.ownedDecor.joinToString(",") { it.storageValue }
+        this[Keys.HIDDEN_DECOR] = next.progress.hiddenDecor.joinToString(",") { it.storageValue }
         setOrRemove(Keys.WIDGET_FED_AT, next.events.widgetFedAt)
         this[Keys.WIDGET_FED_UNTHANKED] = next.events.widgetFedUnthanked
         setOrRemove(Keys.CLUTCH_AT, next.events.clutchClearAt)
@@ -168,6 +183,12 @@ class AppearancePreferences(
         val OLED_BLACK = booleanPreferencesKey("oled_black")
         val WIDGET_OPACITY = stringPreferencesKey("widget_opacity")
         val CAT_STYLE = stringPreferencesKey("cat_style")
+        val FISH_COINS = intPreferencesKey("cat_fish_coins")
+        val TRIAL_GRANTED = booleanPreferencesKey("cat_trial_granted")
+        val COIN_DAY = stringPreferencesKey("cat_coin_day")
+        val COINS_TODAY = intPreferencesKey("cat_coins_today")
+        val OWNED_DECOR = stringPreferencesKey("cat_owned_decor")
+        val HIDDEN_DECOR = stringPreferencesKey("cat_hidden_decor")
         val CAT_FEEDS = intPreferencesKey("cat_feed_count")
         val CAT_PETS = intPreferencesKey("cat_pet_count")
         val CAT_DAYS = intPreferencesKey("cat_days_visited")

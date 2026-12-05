@@ -154,7 +154,8 @@ fun HomeScreen(
         },
     ) {
     // 麻糬圓貓：整個首頁是貓的遊樂場，每張卡片的上緣都是平台
-    val realCats = LocalCatStyle.current == CatStyle.ROUND
+    // Q 版直立貓留在陽台；麻糬圓貓、水墨貓會跑出來
+    val realCats = LocalCatStyle.current != CatStyle.CLASSIC
     val perches = remember { CatPerchRegistry() }
     val catHub = remember { HomeCatHub() }
     CompositionLocalProvider(

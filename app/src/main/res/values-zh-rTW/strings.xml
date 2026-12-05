@@ -643,4 +643,21 @@
     <string name="settings_cat_style_title">貓咪畫風</string>
     <string name="settings_cat_style_real">麻糬圓貓</string>
     <string name="settings_cat_style_classic">Q 版直立</string>
+    <!-- 水墨貓畫風、陽台小舖（虛擬小魚乾買擺飾） -->
+    <string name="settings_cat_style_ink">水墨貓</string>
+    <string name="cat_shop_title">陽台小舖</string>
+    <string name="cat_shop_open">陽台小舖・小魚乾 %1$d</string>
+    <string name="cat_shop_balance">小魚乾 %1$d</string>
+    <string name="cat_shop_hint">加菜、摸頭、在重置前清光一碗都會掉小魚乾（一天最多 %1$d）。純虛擬，不用真錢。</string>
+    <string name="cat_shop_buy">%1$d</string>
+    <string name="cat_shop_owned_shown">擺在陽台</string>
+    <string name="cat_shop_owned_hidden">收起來了</string>
+    <string name="cat_shop_not_enough">還不夠</string>
+    <string name="decor_plant">貓草盆栽</string>
+    <string name="decor_lantern">小夜燈</string>
+    <string name="decor_cat_bed">貓窩</string>
+    <string name="decor_fish_cushion">魚形抱枕</string>
+    <string name="decor_scratch_post">貓抓柱</string>
+    <string name="decor_star_garland">星星吊飾</string>
+    <string name="decor_box_castle">紙箱城堡</string>
 </resources>

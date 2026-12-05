@@ -22,6 +22,7 @@ import com.kmnexus.codexmeter.R
 import com.kmnexus.codexmeter.domain.cat.CatBond
 import com.kmnexus.codexmeter.domain.cat.CatMemory
 import com.kmnexus.codexmeter.domain.cat.bond
+import com.kmnexus.codexmeter.domain.cat.CatShop
 import com.kmnexus.codexmeter.domain.cat.displayKeepsake
 import com.kmnexus.codexmeter.ui.home.CatNameDialog
 import com.kmnexus.codexmeter.ui.home.LocalCatMemoryStore
@@ -44,6 +45,7 @@ internal fun CatFamilyCard() {
     val scope = rememberCoroutineScope()
     var naming by rememberSaveable { mutableStateOf<CatNaming?>(null) }
     var showKeepsakes by rememberSaveable { mutableStateOf(false) }
+    var showShop by rememberSaveable { mutableStateOf(false) }
     val gingerName = memory.gingerName.ifBlank { stringResource(R.string.home_cat_ginger_default_name) }
     val blackName = memory.blackName.ifBlank { stringResource(R.string.home_cat_black_default_name) }
 
@@ -85,6 +87,15 @@ internal fun CatFamilyCard() {
                     Text(stringResource(R.string.settings_cat_keepsakes_open))
                 }
             }
+            CatRow(text = stringResource(R.string.cat_shop_open, memory.progress.fishCoins)) {
+                TextButton(onClick = {
+                    // 第一次打開送試用金，馬上就能買幾樣試試
+                    scope.launch { store.update(CatShop::withTrialGrant) }
+                    showShop = true
+                }) {
+                    Text(stringResource(R.string.settings_cat_keepsakes_open))
+                }
+            }
         }
     }
 
@@ -100,6 +111,15 @@ internal fun CatFamilyCard() {
                 }
             },
             onDismiss = { showKeepsakes = false },
+        )
+    }
+
+    if (showShop) {
+        CatShopSheet(
+            memory = memory,
+            onBuy = { decor -> scope.launch { store.update { CatShop.buy(it, decor) } } },
+            onToggle = { decor -> scope.launch { store.update { CatShop.toggleShown(it, decor) } } },
+            onDismiss = { showShop = false },
         )
     }
 

@@ -7,6 +7,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.rememberCoroutineScope
+import com.kmnexus.codexmeter.domain.cat.CatShop
 import com.kmnexus.codexmeter.domain.cat.CatMemory
 import com.kmnexus.codexmeter.domain.cat.CatBond
 import com.kmnexus.codexmeter.domain.cat.Season
@@ -188,7 +189,7 @@ internal fun HomeMascotCard(
     val actions = rememberCatActions(family, memoryStore, memory, state, scope)
     // 麻糬圓貓模式：貓不待在陽台，跑到外面整個首頁去；陽台只留碗和台詞列，透過聯絡簿把嘴巴和動作借出去
     val lateNight = HomeMascotChatter.isLateNight(now)
-    val hub = rememberHubSync(family, actions, level, lateNight, now)
+    val hub = rememberHubSync(HubSnapshot(family, actions, level, lateNight, now, memory.bond, state.mood.bowlFill))
     var adopting by rememberSaveable { mutableStateOf(false) }
     QmLiquidGlassSurface(
         modifier = modifier.fillMaxWidth(),
@@ -209,7 +210,6 @@ internal fun HomeMascotCard(
                 onPeek = { adopting = true },
                 onFed = { hub?.let { it.feedSerial += 1 } },
             )
-            MascotHintRow()
         }
     }
     if (adopting) {
@@ -266,22 +266,6 @@ private fun speakerDotColor(family: CatFamilyInteractions, speaker: StageCat?, d
     family.black == null -> null
     speaker == StageCat.Black -> CatCoat.night(dark).eye
     else -> CatCoat.Ginger.fur
-}
-
-@Suppress("FunctionNaming") // Compose 元件慣例用大寫開頭
-@Composable
-private fun MascotHintRow() {
-    Text(
-        text = stringResource(R.string.home_mascot_hint),
-        style = MaterialTheme.typography.labelSmall.copy(
-            fontSize = cappedSp(HINT_TEXT_DP),
-            lineHeight = cappedSp(HINT_TEXT_DP * LINE_HEIGHT_RATIO),
-        ),
-        color = CodexMeterTheme.colors.secondary.copy(alpha = 0.7f),
-        maxLines = 1,
-        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-        modifier = Modifier.fillMaxWidth().height(HINT_ROW_HEIGHT),
-    )
 }
 
 @Suppress("FunctionNaming") // Compose 元件慣例用大寫開頭
@@ -361,6 +345,7 @@ private fun CatStage(
         val stageUnits = maxWidth / unitDp
         val maxX = (stageUnits - CAT_FOOTPRINT_UNITS).coerceAtLeast(0f)
         val away = stage.catsAway
+        val hub = LocalHomeCatHub.current.takeIf { away }
         val walker = rememberCatWalker(canWalk = !away && stage.level.walks && !stage.sleepy, maxX = maxX)
         val black = family.black
         // 黑貓是夜貓子，凌晨 1～6 點才睡
@@ -398,7 +383,10 @@ private fun CatStage(
                 if (black != null) blackWalker.walkTo((maxX - BLACK_AT_BOWL_UNITS).coerceIn(0f, maxX))
             },
             onPurr = actions.purr,
-            onSwitchSnack = actions.switchSnack,
+            onSwitchSnack = {
+                actions.switchSnack()
+                hub?.let { it.snackSerial += 1 }
+            },
             onCallTo = { unitX -> walker.walkTo((unitX - CAT_CENTER_UNITS).coerceIn(0f, maxX)) },
             onPeek = onPeek,
             chinOf = family::of,
@@ -411,13 +399,19 @@ private fun CatStage(
                 .catStageGestures(
                     key = black != null,
                     hitTest = { offsetPx ->
-                        stageTarget(
-                            unitX = offsetPx / (size.height / CANVAS_UNITS),
-                            // 貓不在陽台上：把牠們的位置丟到很遠，點陽台只會點到碗或空地
-                            catX = if (away) AWAY_X else walker.x,
-                            blackX = if (black != null && !away) blackX() else null,
-                            peekFrom = if (!memory.blackAdopted) stageUnits - PEEK_HIT_UNITS else null,
-                        )
+                        val unitX = offsetPx / (size.height / CANVAS_UNITS)
+                        // 大碗比原本的碗大：整個碗身都點得到
+                        if (away && unitX in BIG_BOWL_HIT) {
+                            StageTarget.Bowl
+                        } else {
+                            stageTarget(
+                                unitX = unitX,
+                                // 貓不在陽台上：把牠們的位置丟到很遠，點陽台只會點到碗或空地
+                                catX = if (away) AWAY_X else walker.x,
+                                blackX = if (black != null && !away) blackX() else null,
+                                peekFrom = if (!memory.blackAdopted) stageUnits - PEEK_HIT_UNITS else null,
+                            )
+                        }
                     },
                     handlers = handlers,
                 ),
@@ -441,8 +435,18 @@ private fun CatStage(
                     scale(unit, unit, pivot = Offset.Zero) { drawPeekingEars(stageUnits, CatCoat.night(dark)) }
                 }
             }
-            // 麻糬圓貓的「陽台地板」：外面那層貓加菜時會跳回這裡
+            // 麻糬圓貓／水墨貓的陽台：大碗、擺飾；陽台地板登記成平台，加菜時外面的貓跳回來吃
             if (away) {
+                BalconyScene(
+                    fill = state.mood.bowlFill,
+                    locked = state.mood == HomeMascotMood.Locked,
+                    snack = actions.snack,
+                    feedSerial = hub?.feedSerial ?: 0,
+                    decor = CatShop.shown(memory),
+                    stageUnits = stageUnits,
+                    unitDp = unitDp,
+                    animate = stage.level.idleAnimations,
+                )
                 Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(1.dp).catPerch(BALCONY_PERCH))
             }
             if (black != null && !away) {
@@ -465,17 +469,18 @@ private fun CatStage(
                     showBowl = false,
                 )
             }
-            QuotaCat(
-                mood = state.mood,
-                interaction = family.ginger,
-                sleepy = stage.sleepy,
-                idleAnimations = stage.level.idleAnimations,
-                // 貓不在陽台：只畫碗（貓畫到畫布外面去）
-                walkX = { if (away) AWAY_X else walker.x },
-                facingLeft = walker.facingLeft,
-                snack = actions.snack,
-                modifier = Modifier.fillMaxSize(),
-            )
+            if (!away) {
+                QuotaCat(
+                    mood = state.mood,
+                    interaction = family.ginger,
+                    sleepy = stage.sleepy,
+                    idleAnimations = stage.level.idleAnimations,
+                    walkX = { walker.x },
+                    facingLeft = walker.facingLeft,
+                    snack = actions.snack,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
         }
     }
 }
@@ -910,7 +915,6 @@ internal fun stageTarget(unitX: Float, catX: Float, blackX: Float? = null, peekF
 private val LINE_ROW_HEIGHT = 28.dp
 private val SPEAKER_DOT_SIZE = 8.dp
 private const val LINE_TEXT_DP = 13f
-private const val HINT_TEXT_DP = 10.5f
 private const val LINE_HEIGHT_RATIO = 1.25f
 private const val MAX_FONT_SCALE = 1.2f
 private const val BLACK_SLEEP_FROM = 1
@@ -921,7 +925,6 @@ private const val LEAN_UNITS = 3f
 
 private const val PEEK_HIT_UNITS = 20f
 private val STAGE_HEIGHT = 82.dp
-private val HINT_ROW_HEIGHT = 20.dp
 private const val CANVAS_UNITS = 64f
 private const val CAT_FOOTPRINT_UNITS = 40f
 private const val CAT_CENTER_UNITS = 20f
@@ -935,23 +938,34 @@ private const val WALK_BOB_HEIGHT = 1.5f
 
 /** 麻糬圓貓模式時，把陽台的嘴巴、動作、睏不睏同步到聯絡簿；Q 版模式回 null（貓留在陽台）。 */
 @Composable
-private fun rememberHubSync(
-    family: CatFamilyInteractions,
-    actions: CatActions,
-    level: CatEffectsLevel,
-    lateNight: Boolean,
-    now: LocalDateTime,
-): HomeCatHub? {
-    val hub = LocalHomeCatHub.current.takeIf { LocalCatStyle.current == CatStyle.ROUND }
+private fun rememberHubSync(snap: HubSnapshot): HomeCatHub? {
+    val hub = LocalHomeCatHub.current.takeIf { LocalCatStyle.current != CatStyle.CLASSIC }
     SideEffect {
-        hub?.family = family
-        hub?.actions = actions
-        hub?.gingerSleepy = lateNight
-        hub?.blackSleepy = now.hour in BLACK_SLEEP_HOURS
-        hub?.level = level
+        hub?.family = snap.family
+        hub?.actions = snap.actions
+        hub?.gingerSleepy = snap.lateNight
+        hub?.blackSleepy = snap.now.hour in BLACK_SLEEP_HOURS
+        hub?.level = snap.level
+        hub?.bond = snap.bond
+        hub?.bowlFill = snap.bowlFill
     }
     return hub
 }
 
+/** 陽台要同步給外面那層貓的東西，包成一包傳。 */
+@Suppress("LongParameterList") // 純資料包：每一欄都是外面那層貓要知道的一件事
+private class HubSnapshot(
+    val family: CatFamilyInteractions,
+    val actions: CatActions,
+    val level: CatEffectsLevel,
+    val lateNight: Boolean,
+    val now: LocalDateTime,
+    val bond: CatBond,
+    val bowlFill: Float,
+)
+
 /** 貓不在陽台時的假座標：遠到點不到、畫在畫布外面看不到。 */
 private const val AWAY_X = -10_000f
+
+/** 大碗可以點的範圍（單位），左右各多 2 單位手指容錯。 */
+private val BIG_BOWL_HIT = (BIG_BOWL_LEFT - 2f)..(BIG_BOWL_LEFT + BIG_BOWL_WIDTH + 2f)
