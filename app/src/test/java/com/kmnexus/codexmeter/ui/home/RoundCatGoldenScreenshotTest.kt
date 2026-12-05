@@ -17,10 +17,10 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** 麻糬圓貓、水墨貓的每個動作排成一張圖（橘貓、黑貓淺色底、黑貓深色底）：改畫法之後一眼看出哪個歪掉。 */
+/** 麻糬圓貓、流線貓的每個動作排成一張圖（橘貓、黑貓淺色底、黑貓深色底）：改畫法之後一眼看出哪個歪掉。 */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], qualifiers = "w1000dp-h500dp")
+@Config(sdk = [35], qualifiers = "w1000dp-h600dp")
 class RoundCatGoldenScreenshotTest {
     @Test
     fun allActivities() {
@@ -30,9 +30,9 @@ class RoundCatGoldenScreenshotTest {
                                     Triple(CatStyle.ROUND, false, false),
                                     Triple(CatStyle.ROUND, true, false),
                                     Triple(CatStyle.ROUND, true, true),
-                                    Triple(CatStyle.INK, false, false),
-                                    Triple(CatStyle.INK, true, false),
-                                    Triple(CatStyle.INK, true, true),
+                                    Triple(CatStyle.SLEEK, false, false),
+                                    Triple(CatStyle.SLEEK, true, false),
+                                    Triple(CatStyle.SLEEK, true, true),
                 ).forEach { (style, black, dark) ->
                     Row(modifier = Modifier.background(if (dark) Color(0xFF111827) else Color(0xFFF4F7FB))) {
                         CatActivity.entries.forEach { activity ->
@@ -54,24 +54,32 @@ class RoundCatGoldenScreenshotTest {
         }
     }
 
-    /** 陽台大碗＋全部擺飾：買齊之後陽台長怎樣。 */
+    /** 陽台大碗＋全部擺飾，碗從滿到空各一排：額度多寡的樣子一次看完。 */
     @Test
     fun balconyWithAllDecor() {
         captureRoboImage(filePath = "src/test/roborazzi/balcony_all_decor.png") {
-            androidx.compose.foundation.layout.BoxWithConstraints(
-                modifier = Modifier.background(Color(0xFFF4F7FB)).size(width = 400.dp, height = 82.dp),
-            ) {
-                val unitDp = maxHeight / 64f
-                BalconyScene(
-                    fill = 0.8f,
-                    locked = false,
-                    snack = com.kmnexus.codexmeter.domain.cat.CatSnack.DRIED_FISH,
-                    feedSerial = 0,
-                    decor = com.kmnexus.codexmeter.domain.cat.Decor.entries.toSet(),
-                    stageUnits = maxWidth / unitDp,
-                    unitDp = unitDp,
-                    animate = false,
-                )
+            Column {
+                listOf(1f to com.kmnexus.codexmeter.domain.cat.CatSnack.DRIED_FISH,
+                    0.6f to com.kmnexus.codexmeter.domain.cat.CatSnack.DRIED_FISH,
+                    0.25f to com.kmnexus.codexmeter.domain.cat.CatSnack.KIBBLE,
+                    0.08f to com.kmnexus.codexmeter.domain.cat.CatSnack.DRIED_FISH,
+                    0f to com.kmnexus.codexmeter.domain.cat.CatSnack.DRIED_FISH).forEachIndexed { i, (fill, snack) ->
+                    androidx.compose.foundation.layout.BoxWithConstraints(
+                        modifier = Modifier.background(Color(0xFFF4F7FB)).size(width = 420.dp, height = 96.dp),
+                    ) {
+                        val unitDp = maxHeight / 64f
+                        BalconyScene(
+                            fill = fill,
+                            locked = false,
+                            snack = snack,
+                            feedSerial = 0,
+                            decor = if (i == 0) com.kmnexus.codexmeter.domain.cat.Decor.entries.toSet() else emptySet(),
+                            stageUnits = maxWidth / unitDp,
+                            unitDp = unitDp,
+                            animate = false,
+                        )
+                    }
+                }
             }
         }
     }

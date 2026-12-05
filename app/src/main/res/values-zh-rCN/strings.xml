@@ -643,8 +643,8 @@
     <string name="settings_cat_style_title">猫咪画风</string>
     <string name="settings_cat_style_real">麻糬圆猫</string>
     <string name="settings_cat_style_classic">Q 版直立</string>
-    <!-- 水墨貓畫風、陽台小舖（虛擬小魚乾買擺飾） -->
-    <string name="settings_cat_style_ink">水墨猫</string>
+    <!-- 流線貓畫風、陽台小舖（虛擬小魚乾買擺飾） -->
+    <string name="settings_cat_style_sleek">流线猫</string>
     <string name="cat_shop_title">阳台小铺</string>
     <string name="cat_shop_open">阳台小铺・小鱼干 %1$d</string>
     <string name="cat_shop_balance">小鱼干 %1$d</string>

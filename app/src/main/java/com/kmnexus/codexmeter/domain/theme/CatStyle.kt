@@ -1,19 +1,24 @@
 package com.kmnexus.codexmeter.domain.theme
 
 /**
- * 貓咪畫風。ROUND 是 Gemini 規格書的「麻糬圓貓」（預設），會在首頁卡片上跑跳、趴、睡；
- * INK 是水墨貓；CLASSIC 是原本站在陽台上的 Q 版直立貓，喜歡舊樣子的可以切回去。
- * 讀不懂的舊值（例如之前試做過的 real_2d）一律當成 ROUND。
+ * 貓咪畫風。
+ * - ROUND：Gemini 規格書的「麻糬圓貓」（預設）。
+ * - SLEEK：流線貓，阿蝕用 Gemini 畫的 13 格貓咪套圖。
+ * - CLASSIC：原本站在陽台上的 Q 版直立貓。
+ * 前兩種會在首頁卡片上跑跳趴睡。讀不懂的舊值當成 ROUND；之前試做過的水墨貓（ink）換成流線貓。
  */
 enum class CatStyle(val storageValue: String) {
     ROUND("round"),
-
-    /** 水墨貓：毛筆感的輪廓與淡彩，動作跟麻糬圓貓一樣。 */
-    INK("ink"),
+    SLEEK("sleek"),
     CLASSIC("classic"),
     ;
 
     companion object {
-        fun fromStorage(value: String?): CatStyle = entries.firstOrNull { it.storageValue == value } ?: ROUND
+        private const val RETIRED_INK = "ink"
+
+        fun fromStorage(value: String?): CatStyle = when (value) {
+            RETIRED_INK -> SLEEK
+            else -> entries.firstOrNull { it.storageValue == value } ?: ROUND
+        }
     }
 }

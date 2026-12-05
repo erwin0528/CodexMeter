@@ -1,6 +1,6 @@
 package com.kmnexus.codexmeter.ui.settings
 
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -18,8 +18,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -28,7 +27,7 @@ import com.kmnexus.codexmeter.domain.cat.BuyResult
 import com.kmnexus.codexmeter.domain.cat.CatMemory
 import com.kmnexus.codexmeter.domain.cat.CatShop
 import com.kmnexus.codexmeter.domain.cat.Decor
-import com.kmnexus.codexmeter.ui.home.drawDecorIcon
+import com.kmnexus.codexmeter.ui.home.drawableRes
 import com.kmnexus.codexmeter.ui.theme.CodexMeterSpacing
 import com.kmnexus.codexmeter.ui.theme.CodexMeterTheme
 
@@ -74,15 +73,15 @@ internal fun CatShopSheet(
 @Suppress("FunctionNaming") // Compose 元件慣例用大寫開頭
 @Composable
 private fun DecorRow(decor: Decor, memory: CatMemory, onBuy: (Decor) -> Unit, onToggle: (Decor) -> Unit) {
-    val colors = CodexMeterTheme.colors
     Row(
         modifier = Modifier.fillMaxWidth().height(ROW_HEIGHT),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Canvas(modifier = Modifier.size(ICON)) {
-            val unit = size.height / ICON_UNITS
-            scale(unit, unit, pivot = Offset.Zero) { drawDecorIcon(decor, colors.primary, colors.accent) }
-        }
+        Image(
+            painter = painterResource(decor.drawableRes()),
+            contentDescription = null,
+            modifier = Modifier.size(ICON),
+        )
         Text(
             text = stringResource(decor.nameRes()),
             style = MaterialTheme.typography.bodyMedium,
@@ -123,4 +122,3 @@ internal fun Decor.nameRes(): Int = when (this) {
 private val ROW_HEIGHT = 52.dp
 private val ICON = 40.dp
 private val BUTTON_WIDTH = 116.dp
-private const val ICON_UNITS = 40f

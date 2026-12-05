@@ -435,7 +435,7 @@ private fun CatStage(
                     scale(unit, unit, pivot = Offset.Zero) { drawPeekingEars(stageUnits, CatCoat.night(dark)) }
                 }
             }
-            // 麻糬圓貓／水墨貓的陽台：大碗、擺飾；陽台地板登記成平台，加菜時外面的貓跳回來吃
+            // 麻糬圓貓／流線貓的陽台：大碗、擺飾；陽台地板登記成平台，加菜時外面的貓跳回來吃
             if (away) {
                 BalconyScene(
                     fill = state.mood.bowlFill,
