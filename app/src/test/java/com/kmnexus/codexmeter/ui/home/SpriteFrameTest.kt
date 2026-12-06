@@ -51,4 +51,44 @@ class SpriteFrameTest {
         assertEquals(CatStyle.ROUND, CatStyle.fromStorage("real_2d"))
         CatStyle.entries.forEach { assertEquals(it, CatStyle.fromStorage(it.storageValue)) }
     }
+
+    @Test
+    fun `chubby cat maps every activity to one of its 12 frames`() {
+        val rnd = Random(5)
+        val weird = floatArrayOf(Float.NaN, Float.POSITIVE_INFINITY, Float.NEGATIVE_INFINITY, -5.3f, 0f, 1e9f)
+        repeat(20_000) {
+            val t = if (rnd.nextInt(10) == 0) weird[rnd.nextInt(weird.size)] else rnd.nextFloat() * 1_000f
+            val stride = if (rnd.nextInt(10) == 0) weird[rnd.nextInt(weird.size)] else rnd.nextFloat() * 3f
+            val frame = ChubbyFrame.pick(CatActivity.entries.random(rnd), stride, t, rnd.nextBoolean())
+            assertTrue("frame $frame", frame in 0 until ChubbyFrame.COUNT)
+        }
+    }
+
+    @Test
+    fun `chubby walk goes through all six walk frames in order`() {
+        val frames = (0 until 12).map { ChubbyFrame.pick(CatActivity.Walk, it / 12f + 0.01f, 0f, false) }
+        assertEquals(listOf(0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5), frames)
+        // 負的相位也要轉得回 0～5
+        assertEquals(5, ChubbyFrame.pick(CatActivity.Walk, -0.05f, 0f, false))
+    }
+
+    @Test
+    fun `chubby cat poses`() {
+        assertEquals(ChubbyFrame.SLEEP, ChubbyFrame.pick(CatActivity.Sleep, 0f, 0f, false))
+        assertEquals(ChubbyFrame.EAT, ChubbyFrame.pick(CatActivity.Eat, 0f, 0f, false))
+        assertEquals(ChubbyFrame.STAND, ChubbyFrame.pick(CatActivity.Stand, 0f, 0f, false))
+        assertEquals(ChubbyFrame.SIT, ChubbyFrame.pick(CatActivity.Sit, 0f, 1f, false))
+        assertEquals(ChubbyFrame.HAPPY, ChubbyFrame.pick(CatActivity.Sit, 0f, 5.5f, false))
+        assertEquals(ChubbyFrame.TAP, ChubbyFrame.pick(CatActivity.Sit, 0f, 1f, true))
+    }
+
+    @Test
+    fun `each sprite style picks its own sheet and dark black cat glows`() {
+        assertEquals(SpriteSheet.CHUBBY_ORANGE, spriteSheetFor(CatStyle.CHUBBY, black = false, dark = true))
+        assertEquals(SpriteSheet.CHUBBY_BLACK, spriteSheetFor(CatStyle.CHUBBY, black = true, dark = false))
+        assertEquals(SpriteSheet.CHUBBY_OUTLINE_DARK, spriteSheetFor(CatStyle.CHUBBY, black = true, dark = true))
+        assertEquals(SpriteSheet.OUTLINE_DARK, spriteSheetFor(CatStyle.SLEEK, black = true, dark = true))
+        assertEquals(null, spriteSheetFor(CatStyle.ROUND, black = false, dark = false))
+        assertEquals(CatStyle.CHUBBY, CatStyle.fromStorage("chubby"))
+    }
 }

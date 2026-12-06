@@ -26,14 +26,25 @@ import kotlin.math.roundToInt
  * 每張套圖是一列 13 格、每格 160×160、底部對齊；這裡依動作挑格子，
  * 走路時「壓低 A／壓低 B」兩格交替就是步伐，閒著會眨眼、歪頭、回頭看。
  */
-internal enum class SpriteSheet(val res: Int) {
-    SAND(R.drawable.cat_sheet_sand),
-    BLACK(R.drawable.cat_sheet_black),
-    OUTLINE_DARK(R.drawable.cat_sheet_outline_dark),
+internal enum class SpriteSheet(val res: Int, val frames: SpriteFrames) {
+    SAND(R.drawable.cat_sheet_sand, SpriteFrame),
+    BLACK(R.drawable.cat_sheet_black, SpriteFrame),
+    OUTLINE_DARK(R.drawable.cat_sheet_outline_dark, SpriteFrame),
+    CHUBBY_ORANGE(R.drawable.cat_chubby_orange, ChubbyFrame),
+    CHUBBY_BLACK(R.drawable.cat_chubby_black, ChubbyFrame),
+    CHUBBY_OUTLINE_DARK(R.drawable.cat_chubby_outline_dark, ChubbyFrame),
+}
+
+/** 一套貓圖怎麼依動作挑格子：每格都是 [cell]×[cell] 的正方形，排成一列。 */
+internal interface SpriteFrames {
+    val cell: Int
+
+    /** stride 是步伐相位（0～1），t 是經過秒數。回傳第幾格。 */
+    fun pick(activity: CatActivity, stride: Float, t: Float, purring: Boolean): Int
 }
 
 /** 套圖裡每一格是什麼（照 Gemini 交接包的索引）。 */
-internal object SpriteFrame {
+internal object SpriteFrame : SpriteFrames {
     const val IDLE_SIT = 0
     const val HEAD_TILT = 1
     const val WINK = 2
@@ -49,6 +60,7 @@ internal object SpriteFrame {
     const val CROUCH_B = 12
     const val CELL = 160
     const val COUNT = 13
+    override val cell: Int get() = CELL
 
     /** 閒著的時候偶爾換的小表情：歪頭、眨一隻眼、回頭看、開心。 */
     private val IDLE_ACCENTS = intArrayOf(HEAD_TILT, WINK, LOOK_BACK, HAPPY, HEAD_TILT, ALERT)
@@ -57,7 +69,7 @@ internal object SpriteFrame {
      * 依動作挑格子。stride 是步伐相位（0～1），t 是經過秒數（拿來排眨眼、小表情）。
      * 純計算，好測：每個動作一定落在 0～12 之間。
      */
-    fun pick(activity: CatActivity, stride: Float, t: Float, purring: Boolean): Int = when (activity) {
+    override fun pick(activity: CatActivity, stride: Float, t: Float, purring: Boolean): Int = when (activity) {
         CatActivity.Walk, CatActivity.Trot -> if (stride % 1f < HALF) CROUCH_A else CROUCH_B
         CatActivity.Crouch, CatActivity.Land, CatActivity.Eat -> CROUCH_A
         CatActivity.Air, CatActivity.Stretch -> CROUCH_B
@@ -82,6 +94,58 @@ internal object SpriteFrame {
     private const val BLINK_SECONDS = 0.18f
     private const val ACCENT_PERIOD = 7f
     private const val ACCENT_SECONDS = 1.4f
+}
+
+/**
+ * 胖胖貓：阿蝕用 Gemini 畫的第二套貓（胖橘貓、炭黑貓、深色模式發光線稿貓），純側面。
+ * 一列 12 格、每格 160×160、腳底貼齊底部（tools/cutchubby.py 從 art/gemini/chubby 產生）：
+ * 0～5 是真的六格走路循環，6 站、7 低頭吃、8 吃飽瞇眼、9 側坐、10 蜷著睡、11 被摸開心。
+ */
+internal object ChubbyFrame : SpriteFrames {
+    const val WALK_FIRST = 0
+    const val WALK_FRAMES = 6
+    const val STAND = 6
+    const val EAT = 7
+    const val HAPPY = 8
+    const val SIT = 9
+    const val SLEEP = 10
+    const val TAP = 11
+    const val CELL = 160
+    const val COUNT = 12
+    override val cell: Int get() = CELL
+
+    // 走路六格裡最低、最長的兩格：蹲低準備跳、飛撲時身體拉長
+    private const val CROUCH = 4
+    private const val LEAP = 1
+
+    override fun pick(activity: CatActivity, stride: Float, t: Float, purring: Boolean): Int = when (activity) {
+        // 一個步伐相位（0～1）走完六格：步伐跟著實際移動距離，走多快腳就換多快
+        CatActivity.Walk, CatActivity.Trot -> WALK_FIRST + walkFrame(stride)
+        CatActivity.Crouch, CatActivity.Land -> CROUCH
+        CatActivity.Air, CatActivity.Stretch -> LEAP
+        CatActivity.Eat -> EAT
+        CatActivity.Sleep -> SLEEP
+        CatActivity.Groom -> HAPPY
+        CatActivity.Dragged -> TAP
+        CatActivity.Stand -> STAND
+        CatActivity.Sit, CatActivity.Loaf, CatActivity.Lie -> if (purring) TAP else idle(t)
+    }
+
+    private fun walkFrame(stride: Float): Int {
+        if (!stride.isFinite()) return 0
+        val phase = stride - floor(stride) // 0～1，負數也轉得回來
+        return (phase * WALK_FRAMES).toInt().coerceIn(0, WALK_FRAMES - 1)
+    }
+
+    // 坐著每 6 秒瞇眼笑一下（0.9 秒），其他時間乖乖坐好
+    private fun idle(t: Float): Int = when {
+        !t.isFinite() || t < 0f -> SIT
+        t % SMILE_PERIOD > SMILE_PERIOD - SMILE_SECONDS -> HAPPY
+        else -> SIT
+    }
+
+    private const val SMILE_PERIOD = 6f
+    private const val SMILE_SECONDS = 0.9f
 }
 
 @Suppress("FunctionNaming", "LongParameterList") // Compose 元件；每個參數都是畫一隻貓必要的即時狀態
@@ -115,7 +179,8 @@ internal fun SpriteCat(
     Canvas(modifier = modifier) {
         frame.longValue // 讀一下，讓每幀重畫
         val act = activity()
-        val index = SpriteFrame.pick(act, clock.stride, time[0], purring())
+        val frames = sheet.frames
+        val index = frames.pick(act, clock.stride, time[0], purring())
         val (sx, sy) = squash(act, clock.breath)
         val side = minOf(size.width, size.height)
         val left = ((size.width - side) / 2f).roundToInt()
@@ -125,8 +190,8 @@ internal fun SpriteCat(
         scale(sx * flip, sy, Offset(size.width / 2f, size.height)) {
             drawImage(
                 image = image,
-                srcOffset = IntOffset(index * SpriteFrame.CELL, 0),
-                srcSize = IntSize(SpriteFrame.CELL, SpriteFrame.CELL),
+                srcOffset = IntOffset(index * frames.cell, 0),
+                srcSize = IntSize(frames.cell, frames.cell),
                 dstOffset = IntOffset(left, top),
                 dstSize = IntSize(side.roundToInt(), side.roundToInt()),
                 filterQuality = FilterQuality.High,

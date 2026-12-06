@@ -33,6 +33,9 @@ class RoundCatGoldenScreenshotTest {
                                     Triple(CatStyle.SLEEK, false, false),
                                     Triple(CatStyle.SLEEK, true, false),
                                     Triple(CatStyle.SLEEK, true, true),
+                                    Triple(CatStyle.CHUBBY, false, false),
+                                    Triple(CatStyle.CHUBBY, true, false),
+                                    Triple(CatStyle.CHUBBY, true, true),
                 ).forEach { (style, black, dark) ->
                     Row(modifier = Modifier.background(if (dark) Color(0xFF111827) else Color(0xFFF4F7FB))) {
                         CatActivity.entries.forEach { activity ->
