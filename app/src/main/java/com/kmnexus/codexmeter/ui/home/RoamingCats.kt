@@ -343,7 +343,8 @@ private fun BoxScope.RoamBubble(line: String, state: State<RoamState>, bounds: R
                 val bubbleRight = (bounds.maxX - BUBBLE_LEAD.value).coerceAtLeast(bounds.minX)
                 val bubbleX = (s.x - BUBBLE_LEAD.value).coerceIn(bounds.minX, bubbleRight)
                 val below = s.y < bounds.topY + bounds.height / 2
-                val bubbleY = if (below) s.y + CAT_SIZE.value else (s.y - BUBBLE_HEIGHT.value).coerceAtLeast(bounds.topY)
+                val above = (s.y - BUBBLE_HEIGHT.value).coerceAtLeast(bounds.topY)
+                val bubbleY = if (below) s.y + CAT_SIZE.value else above
                 translationX = with(density) { bubbleX.dp.roundToPx().toFloat() }
                 translationY = with(density) { bubbleY.dp.roundToPx().toFloat() }
             }
