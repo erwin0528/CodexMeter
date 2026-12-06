@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -20,6 +19,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -40,7 +40,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -255,9 +254,11 @@ private fun BoxScope.RoamingCat(
     val asleep by remember(state) { derivedStateOf { state.value.motion == RoamMotion.Sleep } }
     Box(
         modifier = Modifier
-            .offset { with(density) { IntOffset(state.value.x.dp.roundToPx(), state.value.y.dp.roundToPx()) } }
             .size(CAT_SIZE)
+            // 位移也放進圖層（不用 offset）：每幀移動只改圖層位置，整個分頁不用重新錄繪圖指令
             .graphicsLayer {
+                translationX = with(density) { state.value.x.dp.roundToPx().toFloat() }
+                translationY = with(density) { state.value.y.dp.roundToPx().toFloat() }
                 rotationZ = pose.rotation
                 scaleY = pose.scaleY
             }
@@ -321,18 +322,15 @@ private fun BoxScope.RoamingCat(
         }
         if (tucked && asleep) Blanket(Modifier.size(CAT_SIZE))
     }
-    if (line != null) RoamBubble(line, state.value, bounds)
+    // 傳 state 進去、在圖層階段才讀位置：講話時貓繼續跑，也不會讓這隻貓每幀重組
+    if (line != null) RoamBubble(line, state, bounds)
 }
 
 /** 講話泡泡：貓在上半部就放貓下面、在下半部就放上面；左右靠邊時往內縮，不會跑出畫面。 */
 @Suppress("FunctionNaming") // Compose 元件
 @Composable
-private fun BoxScope.RoamBubble(line: String, s: RoamState, bounds: RoamBounds) {
+private fun BoxScope.RoamBubble(line: String, state: State<RoamState>, bounds: RoamBounds) {
     val density = LocalDensity.current
-    val bubbleRight = (bounds.maxX - BUBBLE_LEAD.value).coerceAtLeast(bounds.minX)
-    val bubbleX = (s.x - BUBBLE_LEAD.value).coerceIn(bounds.minX, bubbleRight)
-    val below = s.y < bounds.topY + bounds.height / 2
-    val bubbleY = if (below) s.y + CAT_SIZE.value else (s.y - BUBBLE_HEIGHT.value).coerceAtLeast(bounds.topY)
     Text(
         text = line,
         style = MaterialTheme.typography.labelMedium,
@@ -340,7 +338,15 @@ private fun BoxScope.RoamBubble(line: String, s: RoamState, bounds: RoamBounds) 
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
         modifier = Modifier
-            .offset { with(density) { IntOffset(bubbleX.dp.roundToPx(), bubbleY.dp.roundToPx()) } }
+            .graphicsLayer {
+                val s = state.value
+                val bubbleRight = (bounds.maxX - BUBBLE_LEAD.value).coerceAtLeast(bounds.minX)
+                val bubbleX = (s.x - BUBBLE_LEAD.value).coerceIn(bounds.minX, bubbleRight)
+                val below = s.y < bounds.topY + bounds.height / 2
+                val bubbleY = if (below) s.y + CAT_SIZE.value else (s.y - BUBBLE_HEIGHT.value).coerceAtLeast(bounds.topY)
+                translationX = with(density) { bubbleX.dp.roundToPx().toFloat() }
+                translationY = with(density) { bubbleY.dp.roundToPx().toFloat() }
+            }
             .align(Alignment.TopStart)
             .widthIn(max = BUBBLE_MAX_WIDTH)
             .background(CodexMeterTheme.colors.surface.copy(alpha = BUBBLE_ALPHA), RoundedCornerShape(10.dp))

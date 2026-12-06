@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -26,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.boundsInRoot
@@ -33,7 +33,6 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -224,9 +223,13 @@ private fun BoxScope.PerchingCat(
     val asleep by remember(state) { derivedStateOf { state.value.activity == CatActivity.Sleep } }
     Box(
         modifier = Modifier
-            .offset {
+            // 用 graphicsLayer 位移，不用 offset：每幀移動只改這隻貓自己圖層的位置，
+            // 不會讓整個首頁重新錄一次繪圖指令（offset 會讓上一層圖層整個重畫，卡片多時容易掉幀）。
+            // 點擊、拖曳的判定一樣跟著圖層走。
+            .graphicsLayer {
                 val s = state.value
-                IntOffset((s.x * density.density).roundToInt(), ((s.y - CAT_H.value) * density.density).roundToInt())
+                translationX = (s.x * density.density).roundToInt().toFloat()
+                translationY = ((s.y - CAT_H.value) * density.density).roundToInt().toFloat()
             }
             .size(CAT_W, CAT_H)
             .pointerInput(cat) {

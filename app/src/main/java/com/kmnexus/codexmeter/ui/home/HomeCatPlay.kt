@@ -2,7 +2,6 @@ package com.kmnexus.codexmeter.ui.home
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -14,10 +13,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.kmnexus.codexmeter.domain.cat.CatActivity
 import com.kmnexus.codexmeter.domain.cat.CatGoal
@@ -84,11 +83,13 @@ internal fun BoxScope.EmoteBubble(emote: Emote?, state: MutableState<PerchCat>) 
         style = TextStyle(fontSize = with(density) { 13.dp.toSp() }, fontWeight = FontWeight.Bold),
         color = if (emote == Emote.HEART) colors.danger else colors.accent,
         modifier = Modifier
-            .offset {
+            // 跟貓一樣用圖層位移：泡泡跟著貓跑時不會讓整個首頁每幀重畫
+            .graphicsLayer {
                 val s = state.value
                 val x = s.x + CAT_W.value * BUBBLE_X
                 val y = s.y - CAT_H.value - BUBBLE_LIFT
-                IntOffset((x * density.density).roundToInt(), (y * density.density).roundToInt())
+                translationX = (x * density.density).roundToInt().toFloat()
+                translationY = (y * density.density).roundToInt().toFloat()
             }
             .background(colors.surface.copy(alpha = 0.9f), RoundedCornerShape(8.dp))
             .padding(horizontal = 5.dp, vertical = 1.dp),

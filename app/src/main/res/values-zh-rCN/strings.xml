@@ -645,6 +645,8 @@
     <string name="settings_cat_style_classic">Q 版直立</string>
     <!-- 流線貓畫風、陽台小舖（虛擬小魚乾買擺飾） -->
     <string name="settings_cat_style_sleek">流线猫</string>
+    <!-- 胖胖貓畫風（Gemini 第二套側面貓） -->
+    <string name="settings_cat_style_chubby">胖胖猫</string>
     <string name="cat_shop_title">阳台小铺</string>
     <string name="cat_shop_open">阳台小铺・小鱼干 %1$d</string>
     <string name="cat_shop_balance">小鱼干 %1$d</string>
