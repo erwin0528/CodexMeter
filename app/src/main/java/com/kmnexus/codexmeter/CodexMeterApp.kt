@@ -123,6 +123,13 @@ class CodexMeterApp :
     val homeTrendHistoryLoader: HomeTrendHistoryLoader
         get() = appContainer.homeTrendHistoryLoader
 
+    /** 首頁官方服務狀態燈用；只打各家公開狀態頁，不帶任何帳號資料。 */
+    val serviceStatusReader: com.kmnexus.codexmeter.domain.status.ServiceStatusReader by lazy {
+        com.kmnexus.codexmeter.data.status.StatusPageServiceStatusReader(
+            com.kmnexus.codexmeter.core.network.ProviderHttpClient(),
+        )
+    }
+
     val backgroundRefreshStatusReader: SettingsBackgroundRefreshStatusReader
         get() = appContainer.backgroundRefreshStatusReader
 

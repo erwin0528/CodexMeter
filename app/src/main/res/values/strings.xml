@@ -662,4 +662,7 @@
     <string name="decor_scratch_post">Scratching post</string>
     <string name="decor_star_garland">Star garland</string>
     <string name="decor_box_castle">Box castle</string>
+    <string name="home_service_status_minor">%1$s service is partly degraded</string>
+    <string name="home_service_status_major">%1$s service is down</string>
+    <string name="home_service_status_hint">From the official status page</string>
 </resources>

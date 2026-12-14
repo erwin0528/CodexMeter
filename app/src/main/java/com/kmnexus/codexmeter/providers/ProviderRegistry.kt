@@ -42,6 +42,8 @@ object ProviderRegistry {
             supportsRefill = false,
             supportsInviteLimitSnooping = false,
             isDefault = false,
+            // 2026-12-14 查過 https://status.claude.com/api 文件：indicator 為 none/minor/major/critical
+            statusPageUrl = "https://status.claude.com/api/v2/status.json",
         ),
         ProviderConfig(
             providerId = CODEX,
@@ -178,4 +180,9 @@ data class ProviderConfig(
     val supportsRefill: Boolean,
     val supportsInviteLimitSnooping: Boolean,
     val isDefault: Boolean,
+    /**
+     * 官方狀態頁的 status.json 網址（Atlassian Statuspage 格式）；沒有或還沒確認過就留 null，
+     * 那家 AI 的卡片就不顯示狀態燈。新增網址前先確認它真的回傳 `status.indicator`。
+     */
+    val statusPageUrl: String? = null,
 )

@@ -662,4 +662,7 @@
     <string name="decor_scratch_post">貓抓柱</string>
     <string name="decor_star_garland">星星吊飾</string>
     <string name="decor_box_castle">紙箱城堡</string>
+    <string name="home_service_status_minor">%1$s 官方服務部分異常</string>
+    <string name="home_service_status_major">%1$s 官方服務中斷</string>
+    <string name="home_service_status_hint">來自官方狀態頁</string>
 </resources>
