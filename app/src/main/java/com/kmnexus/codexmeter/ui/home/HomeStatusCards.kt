@@ -215,6 +215,7 @@ private fun AxisText(resId: Int) {
 @Composable
 internal fun HomeLoadingCard(loading: HomeLoadingUi) {
     HomeSurfaceCard {
+      Column(verticalArrangement = Arrangement.spacedBy(CodexMeterSpacing.lg)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(CodexMeterSpacing.md),
@@ -238,6 +239,11 @@ internal fun HomeLoadingCard(loading: HomeLoadingUi) {
                 )
             }
         }
+        // 額度卡的骨架：大數字＋長條的位置先用閃光灰塊佔著，資料到了換成真的卡片
+        com.kmnexus.codexmeter.ui.motion.ShimmerBlock(Modifier.fillMaxWidth(fraction = 0.4f).height(28.dp))
+        com.kmnexus.codexmeter.ui.motion.ShimmerBlock(Modifier.fillMaxWidth().height(8.dp))
+        com.kmnexus.codexmeter.ui.motion.ShimmerBlock(Modifier.fillMaxWidth(fraction = 0.6f).height(12.dp))
+      }
     }
 }
 

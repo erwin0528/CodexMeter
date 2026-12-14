@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
@@ -81,18 +82,22 @@ private fun QuotaCard(
     card: HomeQuotaCardUi,
     modifier: Modifier = Modifier,
 ) {
-    QmLiquidGlassSurface(
-        modifier = modifier,
-        role = LiquidGlassSurfaceRole.Card,
-        cornerRadius = 28.dp,
-        contentPadding = PaddingValues(CodexMeterSpacing.lg),
-    ) {
-        when (card.displayKind) {
-            QuotaWindowDisplayKind.Percent -> PercentQuotaCard(card)
-            QuotaWindowDisplayKind.Balance -> BalanceQuotaCard(card)
-            QuotaWindowDisplayKind.UsageCount -> UsageCountQuotaCard(card)
-            QuotaWindowDisplayKind.MultiModelFraction -> PercentQuotaCard(card) // fallback to percent rendering
+    Box(modifier = modifier) {
+        QmLiquidGlassSurface(
+            modifier = Modifier.fillMaxSize(),
+            role = LiquidGlassSurfaceRole.Card,
+            cornerRadius = 28.dp,
+            contentPadding = PaddingValues(CodexMeterSpacing.lg),
+        ) {
+            when (card.displayKind) {
+                QuotaWindowDisplayKind.Percent -> PercentQuotaCard(card)
+                QuotaWindowDisplayKind.Balance -> BalanceQuotaCard(card)
+                QuotaWindowDisplayKind.UsageCount -> UsageCountQuotaCard(card)
+                QuotaWindowDisplayKind.MultiModelFraction -> PercentQuotaCard(card) // fallback to percent rendering
+            }
         }
+        // 額度剛重置回滿格：在這張卡上放一下彩紙（餘額型沒有 %，percent 是 null，不會觸發）
+        ResetCelebration(percent = card.percent, modifier = Modifier.matchParentSize())
     }
 }
 
