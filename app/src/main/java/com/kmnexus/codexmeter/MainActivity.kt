@@ -44,6 +44,7 @@ class MainActivity : ComponentActivity() {
                   com.kmnexus.codexmeter.ui.home.LocalCatEffects provides catEffects,
                   com.kmnexus.codexmeter.ui.home.LocalCatStyle provides look.catStyle,
                   com.kmnexus.codexmeter.ui.home.LocalCatMemoryStore provides codexMeterApp.catMemoryStore,
+                  com.kmnexus.codexmeter.ui.home.LocalServiceStatusReader provides codexMeterApp.serviceStatusReader,
               ) {
                 CodexMeterNavHost(
                     startDestination = startDestination,

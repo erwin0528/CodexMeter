@@ -672,4 +672,7 @@
     <string name="shortcut_add_account_long">新增 AI 帳號</string>
     <string name="shortcut_accounts_short">帳號</string>
     <string name="shortcut_accounts_long">看全部帳號</string>
+    <string name="home_service_status_minor">%1$s 官方服務部分異常</string>
+    <string name="home_service_status_major">%1$s 官方服務中斷</string>
+    <string name="home_service_status_hint">來自官方狀態頁</string>
 </resources>

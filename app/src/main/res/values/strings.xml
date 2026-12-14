@@ -672,4 +672,7 @@
     <string name="shortcut_add_account_long">Add an AI account</string>
     <string name="shortcut_accounts_short">Accounts</string>
     <string name="shortcut_accounts_long">See every account</string>
+    <string name="home_service_status_minor">%1$s service is partly degraded</string>
+    <string name="home_service_status_major">%1$s service is down</string>
+    <string name="home_service_status_hint">From the official status page</string>
 </resources>
