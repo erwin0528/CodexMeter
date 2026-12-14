@@ -61,6 +61,14 @@ class CodexMeterRouteTest {
     }
 
     @Test
+    fun `launcher shortcut account destination opens the account tab`() {
+        assertEquals(
+            CodexMeterRoute.Account.route,
+            CodexMeterRoute.startRouteForLaunchDestination(CodexMeterLaunchDestination.Account.value),
+        )
+    }
+
+    @Test
     fun `add account routes only preserve device code login entry mode`() {
         assertEquals(
             "add_account/login",

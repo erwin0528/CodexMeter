@@ -662,6 +662,16 @@
     <string name="decor_scratch_post">Scratching post</string>
     <string name="decor_star_garland">Star garland</string>
     <string name="decor_box_castle">Box castle</string>
+    <string name="home_reset_countdown">Resets in %1$s</string>
+    <string name="home_countdown_days_hours">%1$dd %2$dh</string>
+    <string name="home_countdown_hours_minutes">%1$dh %2$dm</string>
+    <string name="home_countdown_minutes">%1$d min</string>
+    <string name="home_countdown_imminent">Resetting now</string>
+    <string name="home_window_ring_description">%1$d%% of this quota window has passed</string>
+    <string name="shortcut_add_account_short">Add account</string>
+    <string name="shortcut_add_account_long">Add an AI account</string>
+    <string name="shortcut_accounts_short">Accounts</string>
+    <string name="shortcut_accounts_long">See every account</string>
     <string name="home_service_status_minor">%1$s service is partly degraded</string>
     <string name="home_service_status_major">%1$s service is down</string>
     <string name="home_service_status_hint">From the official status page</string>
