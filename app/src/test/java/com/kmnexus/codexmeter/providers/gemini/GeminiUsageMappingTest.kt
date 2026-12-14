@@ -104,6 +104,79 @@ class GeminiUsageMappingTest {
         )
     }
 
+    @Test
+    fun `2026-12 nested usage shape is read and credits-only sibling is ignored`() {
+        val body = """
+            )]}'
+            [{"data":{"viewer":{
+              "status":{"featureGates":{"canSeeUsageLimits":true}},
+              "if_can_see_usage_limits":{"rpcs":{"getUsageInfo":{"subscriptionTier":"TIER1","pools":[
+                {"poolType":"GXU_WEEKLY","percentageUsed":0.02,"remainingCredits":"9001",
+                 "gxu":{"windowRefreshesAt":"2026-12-15T15:23:00Z"}},
+                {"poolType":"GXU_FIVE_HOURLY","percentageUsed":0.0,"remainingCredits":"42",
+                 "gxu":{"windowRefreshesAt":"2026-12-14T19:23:00Z"}}
+              ]}}},
+              "if_extra_usage_enabled":{"rpcs":{"getUsageInfo":{"pools":[
+                {"poolType":"GXU_WEEKLY","remainingCredits":"9001"}
+              ]}}}
+            }},"path":[]}]
+        """.trimIndent()
+
+        val snapshot = map(GeminiUsageDecoder.decode(body) as GeminiUsageDecoder.Decoded.Usage)
+
+        assertEquals(0, snapshot.windows[0].usedPercent)
+        assertEquals(Instant.parse("2026-12-14T19:23:00Z"), snapshot.windows[0].resetAt)
+        assertEquals(2, snapshot.windows[1].usedPercent)
+        assertEquals(Instant.parse("2026-12-15T15:23:00Z"), snapshot.windows[1].resetAt)
+    }
+
+    @Test
+    fun `usage in a later deferred chunk is found`() {
+        val body = """
+            [{"data":{"viewer":{"status":{"featureGates":{"canSeeUsageLimits":true}}}},"path":[]},
+             {"data":{"viewer":{"if_can_see_usage_limits":{"rpcs":{"getUsageInfo":{"pools":[
+               {"poolType":"GXU_FIVE_HOURLY","percentageUsed":0.08}
+             ]}}}}},"path":["viewer"]}]
+        """.trimIndent()
+
+        val snapshot = map(GeminiUsageDecoder.decode(body) as GeminiUsageDecoder.Decoded.Usage)
+
+        assertEquals(8, snapshot.windows.single().usedPercent)
+    }
+
+    @Test
+    fun `permission denied usage means login is needed`() {
+        val nullUsage = """
+            [{"data":{"viewer":{"if_can_see_usage_limits":{"rpcs":{"getUsageInfo":null}}}},"errors":[
+              {"path":["viewer","if_can_see_usage_limits","rpcs","getUsageInfo"],
+               "extensions":{"status":{"code":7}}}]}]
+        """.trimIndent()
+        val nullContainer = """
+            [{"data":{"viewer":{"status":{}}},"path":[]},
+             {"data":{"viewer":{"if_can_see_usage_limits":null}},"errors":[
+               {"path":["viewer","if_can_see_usage_limits","rpcs","getUsageInfo"],
+                "extensions":{"status":{"code":16}}}]}]
+        """.trimIndent()
+
+        assertEquals(GeminiUsageDecoder.Decoded.SignedOut, GeminiUsageDecoder.decode(nullUsage))
+        assertEquals(GeminiUsageDecoder.Decoded.SignedOut, GeminiUsageDecoder.decode(nullContainer))
+    }
+
+    @Test
+    fun `null usage with other errors is reported as changed response`() {
+        val body = """
+            [{"data":{"viewer":{"if_can_see_usage_limits":{"rpcs":{"getUsageInfo":null}}}},"errors":[
+              {"path":["viewer","if_can_see_usage_limits","rpcs","getUsageInfo"],
+               "extensions":{"status":{"code":13}}}]}]
+        """.trimIndent()
+
+        assertEquals(GeminiUsageDecoder.Decoded.Invalid, GeminiUsageDecoder.decode(body))
+        assertEquals(
+            GeminiUsageDecoder.Decoded.Invalid,
+            GeminiUsageDecoder.decode("""[{"data":{"viewer":{"if_extra_usage_enabled":{"rpcs":{}}}}}]"""),
+        )
+    }
+
     private fun map(decoded: GeminiUsageDecoder.Decoded.Usage) = GeminiUsageMapper.map(
         usage = decoded.usage,
         localAccountId = LocalAccountId("gemini-1"),
