@@ -11,6 +11,8 @@ room = "2.8.4"
 datastore = "1.2.1"
 work = "2.11.2"
 glance = "1.1.1"
+# 圖表（Apache-2.0）：3.2.x 對齊目前的 Compose 1.11 / Kotlin 2.3，升級前先看它要求的版本
+vico = "3.2.3"
 # 額度重置彩紙（ISC）：2.0.5 之後的版本要 Kotlin 2.4，先停在這版
 konfetti = "2.0.5"
 okhttp = "5.3.2"
@@ -52,6 +54,7 @@ room-ktx = { module = "androidx.room:room-ktx", version.ref = "room" }
 room-compiler = { module = "androidx.room:room-compiler", version.ref = "room" }
 datastore-preferences = { module = "androidx.datastore:datastore-preferences", version.ref = "datastore" }
 work-runtime-ktx = { module = "androidx.work:work-runtime-ktx", version.ref = "work" }
+vico-compose = { module = "com.patrykandpatrick.vico:compose", version.ref = "vico" }
 konfetti-compose = { module = "nl.dionsegijn:konfetti-compose", version.ref = "konfetti" }
 glance-appwidget = { module = "androidx.glance:glance-appwidget", version.ref = "glance" }
 okhttp = { module = "com.squareup.okhttp3:okhttp", version.ref = "okhttp" }

@@ -127,9 +127,36 @@ class AndroidNotificationRenderer(
             )
         }
 
-        return builder
-            .build()
+        val notification = builder.build()
+        val progress = request.progressPercent
+        return if (progress != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
+            withProgressStyle(notification, progress, request.catHead)
+        } else {
+            notification
+        }
     }
+
+    /**
+     * Android 16 的進度型通知：剩餘額度畫成一條進度條，貓頭當進度條上的小標記。
+     * 不申請「置頂」（Live Update）：Google 規定那只給導航、外送這類使用者主動、有時效的事，額度提醒不符合。
+     * 任何一步失敗就退回原本的文字通知。
+     */
+    @androidx.annotation.RequiresApi(Build.VERSION_CODES.BAKLAVA)
+    private fun withProgressStyle(notification: Notification, progress: Int, catHead: CatHead?): Notification =
+        runCatching {
+            val style = Notification.ProgressStyle()
+                .setStyledByProgress(true)
+                .setProgressSegments(listOf(Notification.ProgressStyle.Segment(PROGRESS_MAX)))
+                .setProgress(progress)
+            catHead?.let { mood ->
+                catHeadBitmap(mood)?.let { bitmap ->
+                    style.setProgressTrackerIcon(android.graphics.drawable.Icon.createWithBitmap(bitmap))
+                }
+            }
+            Notification.Builder.recoverBuilder(appContext, notification)
+                .setStyle(style)
+                .build()
+        }.getOrDefault(notification)
 
     /** 向量貓頭轉成通知用的大圖示；轉不出來就不放，不影響通知本身。 */
     private fun catHeadBitmap(mood: CatHead): Bitmap? = runCatching {
@@ -201,3 +228,6 @@ private fun NotificationRequest.priority(): Int =
     } else {
         NotificationCompat.PRIORITY_DEFAULT
     }
+
+/** ProgressStyle 進度條的總長：用百分比，所以是 100。 */
+private const val PROGRESS_MAX = 100

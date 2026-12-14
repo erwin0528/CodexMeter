@@ -104,6 +104,7 @@ private fun QuotaCard(
 @Composable
 private fun PercentQuotaCard(card: HomeQuotaCardUi) {
     val tone = card.tone
+    val now = rememberTickingNow()
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(CodexMeterSpacing.md),
@@ -122,30 +123,24 @@ private fun PercentQuotaCard(card: HomeQuotaCardUi) {
             )
             StatusDot(tone = tone)
         }
-        AnimatedQuotaPercent(
-            percent = card.percent,
-            style = CodexMeterTypography.current.number,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            AnimatedQuotaPercent(
+                percent = card.percent,
+                style = CodexMeterTypography.current.number,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            QuotaWindowRing(card = card, now = now, color = toneColor(tone))
+        }
         MotionQuotaRail(
             percent = card.percent,
             color = toneColor(tone),
         )
-        Text(
-            text = card.resetAt?.let {
-                // 被週額度卡住：明講要等週重置，不然看到「5 小時後重置」會以為很快就能用
-                val resId = if (card.cappedByWeekly) {
-                    R.string.home_reset_weekly_capped
-                } else {
-                    R.string.home_reset_at_format
-                }
-                stringResource(resId, formattedInstant(it))
-            } ?: stringResource(R.string.home_reset_unavailable),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        // 被週額度卡住時明講要等週重置；後面接「還有多久」倒數
+        QuotaResetLine(card = card, now = now)
         Text(
             text = stringResource(card.statusLabelResId),
             style = MaterialTheme.typography.labelMedium,
@@ -231,6 +226,7 @@ private fun BalanceQuotaCard(card: HomeQuotaCardUi) {
 private fun UsageCountQuotaCard(card: HomeQuotaCardUi) {
     val tone = card.tone
     val percent = card.percent // derived from usedPercent
+    val now = rememberTickingNow()
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(CodexMeterSpacing.md),
@@ -264,21 +260,8 @@ private fun UsageCountQuotaCard(card: HomeQuotaCardUi) {
             percent = percent,
             color = toneColor(tone),
         )
-        Text(
-            text = card.resetAt?.let {
-                // 被週額度卡住：明講要等週重置，不然看到「5 小時後重置」會以為很快就能用
-                val resId = if (card.cappedByWeekly) {
-                    R.string.home_reset_weekly_capped
-                } else {
-                    R.string.home_reset_at_format
-                }
-                stringResource(resId, formattedInstant(it))
-            } ?: stringResource(R.string.home_reset_unavailable),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        // 被週額度卡住時明講要等週重置；後面接「還有多久」倒數
+        QuotaResetLine(card = card, now = now)
         Text(
             text = stringResource(card.statusLabelResId),
             style = MaterialTheme.typography.labelMedium,

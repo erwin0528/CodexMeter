@@ -184,6 +184,8 @@ class CodexMeterApp :
         super.onCreate()
         AppLocaleController.ensureFollowsSystemLocale(this)
         appContainer.startupMaintenance.start(applicationScope)
+        // 長按桌面圖示的捷徑（新增帳號、看全部帳號）
+        com.kmnexus.codexmeter.app.LauncherShortcuts.publish(this)
         val scheduler = RefreshWorkScheduler.from(this)
         registerRefreshWork(scheduler)
         // Re-apply the user's configured cadence (15/30 min, or Manual = cancel) once prefs are read.

@@ -764,6 +764,8 @@ private fun CodexMeterBottomBar(
         ) {
             val currentIndex = tabs.indexOfFirst { it.route == currentRoute }.coerceAtLeast(0)
             val animatorsEnabled = rememberCodexMeterAnimatorsEnabled()
+            // 切換分頁時輕輕震一下，像轉旋鈕卡一格
+            val tabHaptics = androidx.compose.ui.platform.LocalHapticFeedback.current
             BoxWithConstraints(
                 modifier = Modifier.fillMaxSize(),
             ) {
@@ -828,6 +830,9 @@ private fun CodexMeterBottomBar(
                             selected = selected,
                             onClick = {
                                 if (!selected) {
+                                    tabHaptics.performHapticFeedback(
+                                        androidx.compose.ui.hapticfeedback.HapticFeedbackType.SegmentTick,
+                                    )
                                     onTabSelected(tab)
                                 }
                             },

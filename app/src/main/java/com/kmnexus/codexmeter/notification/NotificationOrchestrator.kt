@@ -78,6 +78,11 @@ data class NotificationRequest(
     val timeoutAfterMillis: Long? = null,
     /** 通知右邊的靜態貓頭；null 就不放。 */
     val catHead: CatHead? = null,
+    /**
+     * 常駐通知的剩餘額度 %（0～100）。Android 16 以上會畫成進度條（ProgressStyle），
+     * 舊手機忽略、照舊顯示文字。餘額型沒有 %，就是 null。
+     */
+    val progressPercent: Int? = null,
 )
 
 class NotificationOrchestrator {
@@ -113,6 +118,10 @@ class NotificationOrchestrator {
             pendingIntent = homePendingIntent(STATUS_PENDING_INTENT_REQUEST_CODE),
             ongoing = true,
             catHead = catHeadInputs?.let { catHeadFor(state, it) },
+            progressPercent = state.primaryWindow
+                ?.takeIf { it.displayKind != QuotaWindowDisplayKind.Balance }
+                ?.displayPercent
+                ?.coerceIn(0, FULL_PERCENT),
         )
 
     /** 餘額型（只有金額、沒有 %）不畫貓頭。 */
@@ -268,6 +277,7 @@ class NotificationOrchestrator {
 
     companion object {
         const val STATUS_NOTIFICATION_ID = 1_001
+        private const val FULL_PERCENT = 100
         const val AUTH_LOGIN_NOTIFICATION_ID = 3_002
         const val APP_UPDATE_NOTIFICATION_ID = 4_001
         private const val QUOTA_ALERT_NOTIFICATION_ID_BASE = 20_000
