@@ -156,9 +156,14 @@ fun AccountScreen(
     onDeleteDismiss: () -> Unit = {},
 ) {
     val pullState = rememberPullToRefreshState()
+    // 下拉放手開始刷新時震一下，確認「有收到」
+    val refreshHaptics = androidx.compose.ui.platform.LocalHapticFeedback.current
     PullToRefreshBox(
         isRefreshing = uiState.isRefreshing,
-        onRefresh = onRefresh,
+        onRefresh = {
+            refreshHaptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.Confirm)
+            onRefresh()
+        },
         modifier = modifier.fillMaxSize(),
         state = pullState,
         indicator = {

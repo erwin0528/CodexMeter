@@ -64,6 +64,7 @@ sealed interface CodexMeterRoute {
             when (destination) {
                 CodexMeterLaunchDestination.AddAccount.value -> AddAccount.route
                 CodexMeterLaunchDestination.SettingsUpdate.value -> Settings.route
+                CodexMeterLaunchDestination.Account.value -> Account.route
                 else -> Home.route
             }
     }
@@ -73,4 +74,7 @@ enum class CodexMeterLaunchDestination(val value: String) {
     Home("home"),
     AddAccount("add_account"),
     SettingsUpdate("settings_update"),
+
+    /** 桌面長按捷徑「帳號」：直接看全部帳號的額度。 */
+    Account("account"),
 }
