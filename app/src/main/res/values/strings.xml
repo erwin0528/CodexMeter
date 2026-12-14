@@ -624,6 +624,10 @@
     <string name="home_cat_tag_run">Can\'t catch me~</string>
     <string name="home_cat_tucked">So warm…</string>
     <string name="cat_roam_yarn_desc">Yarn ball, drag or flick it</string>
+    <string name="cat_roam_fish_desc">Fish toy, drag or flick it</string>
+    <string name="cat_roam_feather_desc">Feather, drag or flick it and it floats down</string>
+    <string name="home_cat_fish_toy">Got the fish!</string>
+    <string name="home_cat_feather">Feather! I can reach it!</string>
     <!-- 配色主題、OLED 純黑、小工具透明度、小工具貓陽台 -->
     <string name="overview_widget_terrace_hint">Tap a cat to sneak a snack</string>
     <string name="settings_color_theme_title">Color theme</string>

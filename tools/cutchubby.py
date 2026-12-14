@@ -2,6 +2,7 @@
 
 用法：python3 -I tools/cutchubby.py art/gemini/chubby <輸出資料夾>
 輸出：cat_chubby_orange.webp、cat_chubby_black.webp、cat_chubby_outline_dark.webp
+（深色線稿貓多 6 格備用姿勢 alt_*，排在第 12～17 格，共 18 格）
 
 處理：
 1. 去掉貼在圖邊的小碎塊（隔壁那隻貓的尾巴尖）。
@@ -22,7 +23,10 @@ FRAMES = [
     "walk_0", "walk_1", "walk_2", "walk_3", "walk_4", "walk_5",
     "stand_idle", "eat_bowl", "eat_happy", "sit_idle", "sleep_curled", "tap_react",
 ]
+# 只有深色線稿貓有備用姿勢（站、吃、吃飽、坐、睡、被摸各一張），接在原本 12 格後面
+ALT_FRAMES = ["alt_" + n for n in FRAMES[6:]]
 VARIANTS = {"orange": "orange", "black_flow": "black", "outline_dark": "outline_dark"}
+WITH_ALT = {"outline_dark"}
 
 
 def drop_edge_bits(a):
@@ -75,19 +79,23 @@ def extent(a):
 
 
 def main(root, outdir):
-    frames = {v: [load(root, v, n) for n in FRAMES] for v in VARIANTS}
-    # 三種顏色共用一個縮放比例：找最寬（以重心為中線）和最高的那格，剛好塞進格子
+    frames = {v: [load(root, v, n) for n in FRAMES + (ALT_FRAMES if v in WITH_ALT else [])] for v in VARIANTS}
+    # 三種顏色共用一個縮放比例：找最寬（以重心為中線）和最高的那格，剛好塞進格子。
+    # 只用原本 12 格算，加了備用姿勢也不會改到已經在用的套圖；備用姿勢塞不下就直接報錯。
     need = 1.0
     for arrs in frames.values():
-        for a in arrs:
+        for a in arrs[: len(FRAMES)]:
             cx, l, r, t, b = extent(a)
             need = max(need, 2 * max(cx - l, r - cx) / (CELL - 2 * MARGIN), (b - t) / (CELL - MARGIN))
     scale = 1.0 / need
     Path(outdir).mkdir(parents=True, exist_ok=True)
     for variant, arrs in frames.items():
-        sheet = Image.new("RGBA", (CELL * len(FRAMES), CELL), (0, 0, 0, 0))
+        sheet = Image.new("RGBA", (CELL * len(arrs), CELL), (0, 0, 0, 0))
         for i, a in enumerate(arrs):
             cx, l, r, t, b = extent(a)
+            fits = 2 * max(cx - l, r - cx) * scale <= CELL - 2 * MARGIN + 1 and (b - t) * scale <= CELL - MARGIN + 1
+            if not fits:
+                raise SystemExit(f"{variant} 第 {i} 格縮放後塞不進 {CELL}×{CELL}")
             crop = Image.fromarray(a).crop((l, t, r, b))
             w = max(1, round((r - l) * scale))
             h = max(1, round((b - t) * scale))
