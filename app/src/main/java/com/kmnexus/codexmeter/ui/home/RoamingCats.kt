@@ -52,6 +52,7 @@ import com.kmnexus.codexmeter.domain.cat.FreeRoam
 import com.kmnexus.codexmeter.domain.cat.RoamBounds
 import com.kmnexus.codexmeter.domain.cat.RoamMotion
 import com.kmnexus.codexmeter.domain.cat.RoamState
+import com.kmnexus.codexmeter.domain.cat.ToyKind
 import com.kmnexus.codexmeter.domain.cat.YarnState
 import com.kmnexus.codexmeter.domain.cat.bond
 import com.kmnexus.codexmeter.domain.theme.CatEffectsLevel
@@ -94,8 +95,12 @@ internal fun RoamingCats(modifier: Modifier = Modifier) {
         val yarnBounds = RoamBounds(0f, (maxWidth - YARN_HIT).value, 0f, (maxHeight - YARN_HIT).value)
         val gingerState = remember { mutableStateOf(RoamState(x = bounds.minX, y = bounds.floorY)) }
         val blackState = remember { mutableStateOf(RoamState(x = bounds.maxX, y = bounds.floorY, facingRight = false)) }
-        val yarn = remember { mutableStateOf(YarnState(x = yarnBounds.maxX / 2, y = yarnBounds.floorY)) }
-        val yarnFlickedAt = remember { mutableStateOf<Long?>(null) }
+        // 地上三樣玩具：小魚在左、毛線球在中間、羽毛在右
+        val toys = remember {
+            fun at(kind: ToyKind, fraction: Float) =
+                PlayToy(kind, mutableStateOf(YarnState(x = yarnBounds.maxX * fraction, y = yarnBounds.floorY)))
+            listOf(at(ToyKind.FISH, FISH_AT), at(ToyKind.YARN, YARN_AT), at(ToyKind.FEATHER, FEATHER_AT))
+        }
         val rainSerial = remember { mutableIntStateOf(0) }
         val purrs = remember { SyncPurrTracker() }
         val tucked = remember { mutableStateMapOf<StageCat, Boolean>() }
@@ -112,7 +117,7 @@ internal fun RoamingCats(modifier: Modifier = Modifier) {
             blackState.value.takeIf { black != null }
         }
         if (black != null) RoamLoop(blackState, world, sleeping = blackSleepy, restX = blackRest) { gingerState.value }
-        PlayDirector(cats, yarn, { yarnFlickedAt.value }, bounds, yarnBounds, playing, CatPlay.canPlayTag(memory.bond))
+        PlayDirector(cats, toys, bounds, yarnBounds, playing, CatPlay.canPlayTag(memory.bond))
         ShakeListener(enabled = playing) {
             rainSerial.intValue += 1
             cats.awake().forEach { (state, _) -> state.value = FreeRoam.hop(state.value, Random.Default) }
@@ -125,7 +130,7 @@ internal fun RoamingCats(modifier: Modifier = Modifier) {
             }
         }
         TreatRain(rainSerial.intValue)
-        Yarn(yarn, yarnBounds) { yarnFlickedAt.value = System.currentTimeMillis() }
+        toys.forEach { Toy(it, yarnBounds) }
 
         val handlers = RoamHandlers(
             onTap = { cat, sleepy ->
@@ -396,6 +401,9 @@ private val BUBBLE_HEIGHT: Dp = 26.dp
 private val BUBBLE_MAX_WIDTH: Dp = 220.dp
 private const val BUBBLE_ALPHA = 0.92f
 private const val SLEEP_GAP = 44f
+private const val FISH_AT = 0.25f
+private const val YARN_AT = 0.5f
+private const val FEATHER_AT = 0.75f
 private const val MIN_GAP_CATS = 0.9f
 private const val FLOOR_SNAP = 2f
 private const val NANOS_PER_SECOND = 1_000_000_000f

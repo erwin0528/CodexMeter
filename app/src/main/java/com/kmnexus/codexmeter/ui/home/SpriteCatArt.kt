@@ -26,13 +26,14 @@ import kotlin.math.roundToInt
  * 每張套圖是一列 13 格、每格 160×160、底部對齊；這裡依動作挑格子，
  * 走路時「壓低 A／壓低 B」兩格交替就是步伐，閒著會眨眼、歪頭、回頭看。
  */
-internal enum class SpriteSheet(val res: Int, val frames: SpriteFrames) {
+internal enum class SpriteSheet(val res: Int, val frames: SpriteFrames, val altPoses: Boolean = false) {
     SAND(R.drawable.cat_sheet_sand, SpriteFrame),
     BLACK(R.drawable.cat_sheet_black, SpriteFrame),
     OUTLINE_DARK(R.drawable.cat_sheet_outline_dark, SpriteFrame),
     CHUBBY_ORANGE(R.drawable.cat_chubby_orange, ChubbyFrame),
     CHUBBY_BLACK(R.drawable.cat_chubby_black, ChubbyFrame),
-    CHUBBY_OUTLINE_DARK(R.drawable.cat_chubby_outline_dark, ChubbyFrame),
+    // 深色線稿貓的套圖多 6 格備用姿勢（第 12～17 格），每次停下來隨機挑一組
+    CHUBBY_OUTLINE_DARK(R.drawable.cat_chubby_outline_dark, ChubbyFrame, altPoses = true),
 }
 
 /** 一套貓圖怎麼依動作挑格子：每格都是 [cell]×[cell] 的正方形，排成一列。 */
@@ -41,6 +42,9 @@ internal interface SpriteFrames {
 
     /** stride 是步伐相位（0～1），t 是經過秒數。回傳第幾格。 */
     fun pick(activity: CatActivity, stride: Float, t: Float, purring: Boolean): Int
+
+    /** 有備用姿勢的套圖：把 [pick] 挑到的格子換成備用那格；沒有備用的格子原樣回傳。 */
+    fun alt(index: Int): Int = index
 }
 
 /** 套圖裡每一格是什麼（照 Gemini 交接包的索引）。 */
@@ -112,7 +116,14 @@ internal object ChubbyFrame : SpriteFrames {
     const val TAP = 11
     const val CELL = 160
     const val COUNT = 12
+
+    /** 有備用姿勢的套圖總格數：原本 12 格＋站、吃、吃飽、坐、睡、被摸的備用版。 */
+    const val COUNT_WITH_ALT = 18
+    private const val ALT_SHIFT = COUNT_WITH_ALT - COUNT
     override val cell: Int get() = CELL
+
+    // 走路六格沒有備用版（換了腳步會亂），只換停下來的姿勢
+    override fun alt(index: Int): Int = if (index in STAND..TAP) index + ALT_SHIFT else index
 
     // 走路六格裡最低、最長的兩格：蹲低準備跳、飛撲時身體拉長
     private const val CROUCH = 4
@@ -163,6 +174,7 @@ internal fun SpriteCat(
     val clock = remember { RoundCatClock() }
     val time = remember { floatArrayOf(0f) }
     val frame = remember { mutableLongStateOf(0L) }
+    val pose = remember { PoseBlend() }
     val currentSpeed by rememberUpdatedState(speed)
     LaunchedEffect(animate) {
         if (!animate) return@LaunchedEffect
@@ -180,22 +192,30 @@ internal fun SpriteCat(
         frame.longValue // 讀一下，讓每幀重畫
         val act = activity()
         val frames = sheet.frames
-        val index = frames.pick(act, clock.stride, time[0], purring())
+        pose.update(act, sheet.altPoses)
+        val picked = frames.pick(act, clock.stride, time[0], purring())
+        val index = if (pose.useAlt) frames.alt(picked) else picked
+        val fading = pose.show(index, act, time[0], animated = animate)
         val (sx, sy) = squash(act, clock.breath)
         val side = minOf(size.width, size.height)
         val left = ((size.width - side) / 2f).roundToInt()
         val top = (size.height - side).roundToInt()
         val flip = if (facingRight()) 1f else -1f
         // 以腳底中心為支點：蹲低變扁、跳起來拉長，腳不離地
+        val dst = IntSize(side.roundToInt(), side.roundToInt())
         scale(sx * flip, sy, Offset(size.width / 2f, size.height)) {
-            drawImage(
+            fun cell(i: Int, alpha: Float) = drawImage(
                 image = image,
-                srcOffset = IntOffset(index * frames.cell, 0),
+                srcOffset = IntOffset(i * frames.cell, 0),
                 srcSize = IntSize(frames.cell, frames.cell),
                 dstOffset = IntOffset(left, top),
-                dstSize = IntSize(side.roundToInt(), side.roundToInt()),
+                dstSize = dst,
+                alpha = alpha,
                 filterQuality = FilterQuality.High,
             )
+            cell(index, 1f)
+            // 換姿勢時舊的那格疊在上面慢慢淡掉：身體一直是實的，不會閃一下變透明
+            if (fading != null) cell(fading.first, fading.second)
         }
     }
 }

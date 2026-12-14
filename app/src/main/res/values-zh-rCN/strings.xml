@@ -624,6 +624,10 @@
     <string name="home_cat_tag_run">追不到～</string>
     <string name="home_cat_tucked">被子好暖…</string>
     <string name="cat_roam_yarn_desc">毛线球，可以拖或甩</string>
+    <string name="cat_roam_fish_desc">小鱼玩具，可以拖或甩</string>
+    <string name="cat_roam_feather_desc">羽毛，拖或甩出去会慢慢飘下来</string>
+    <string name="home_cat_fish_toy">抓到鱼了！</string>
+    <string name="home_cat_feather">羽毛！我跳得到！</string>
     <!-- 配色主題、OLED 純黑、小工具透明度、小工具貓陽台 -->
     <string name="overview_widget_terrace_hint">点猫偷喂一口</string>
     <string name="settings_color_theme_title">配色主题</string>

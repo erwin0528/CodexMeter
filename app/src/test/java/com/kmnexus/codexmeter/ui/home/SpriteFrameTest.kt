@@ -4,6 +4,8 @@ import com.kmnexus.codexmeter.domain.cat.CatActivity
 import com.kmnexus.codexmeter.domain.theme.CatStyle
 import kotlin.random.Random
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -90,5 +92,53 @@ class SpriteFrameTest {
         assertEquals(SpriteSheet.OUTLINE_DARK, spriteSheetFor(CatStyle.SLEEK, black = true, dark = true))
         assertEquals(null, spriteSheetFor(CatStyle.ROUND, black = false, dark = false))
         assertEquals(CatStyle.CHUBBY, CatStyle.fromStorage("chubby"))
+    }
+
+    @Test
+    fun `alt poses only replace still poses of the chubby sheet`() {
+        assertEquals(12, ChubbyFrame.alt(ChubbyFrame.STAND))
+        assertEquals(ChubbyFrame.COUNT_WITH_ALT - 1, ChubbyFrame.alt(ChubbyFrame.TAP))
+        // 走路六格沒有備用版
+        (0 until ChubbyFrame.WALK_FRAMES).forEach { assertEquals(it, ChubbyFrame.alt(it)) }
+        (0 until ChubbyFrame.COUNT).forEach { assertTrue(ChubbyFrame.alt(it) in 0 until ChubbyFrame.COUNT_WITH_ALT) }
+        // 流線貓沒有備用姿勢
+        (0 until SpriteFrame.COUNT).forEach { assertEquals(it, SpriteFrame.alt(it)) }
+        assertTrue(SpriteSheet.CHUBBY_OUTLINE_DARK.altPoses)
+        assertFalse(SpriteSheet.CHUBBY_ORANGE.altPoses)
+    }
+
+    @Test
+    fun `pose change fades the old frame out`() {
+        val blend = PoseBlend(Random(1))
+        assertNull(blend.show(ChubbyFrame.SIT, CatActivity.Sit, 0f))
+        assertEquals(ChubbyFrame.SIT to 1f, blend.show(ChubbyFrame.HAPPY, CatActivity.Sit, 1f))
+        val mid = blend.show(ChubbyFrame.HAPPY, CatActivity.Sit, 1.07f)
+        assertEquals(ChubbyFrame.SIT, mid?.first)
+        assertEquals(0.5f, mid!!.second, 0.01f)
+        assertNull(blend.show(ChubbyFrame.HAPPY, CatActivity.Sit, 1.2f))
+    }
+
+    @Test
+    fun `walk frames swap instantly and nothing fades with animations off`() {
+        val walking = PoseBlend(Random(1))
+        walking.show(0, CatActivity.Walk, 0f)
+        assertNull(walking.show(1, CatActivity.Walk, 0.1f))
+        val still = PoseBlend(Random(1))
+        still.show(ChubbyFrame.SIT, CatActivity.Sit, 0f, animated = false)
+        assertNull(still.show(ChubbyFrame.HAPPY, CatActivity.Sit, 0f, animated = false))
+    }
+
+    @Test
+    fun `stopping after a walk sometimes picks the alt set`() {
+        val blend = PoseBlend(Random(7))
+        val seen = mutableSetOf<Boolean>()
+        repeat(40) {
+            blend.update(CatActivity.Walk, hasAlt = true)
+            blend.update(CatActivity.Sit, hasAlt = true)
+            seen += blend.useAlt
+        }
+        assertEquals(setOf(true, false), seen)
+        blend.update(CatActivity.Sit, hasAlt = false)
+        assertFalse(blend.useAlt)
     }
 }
