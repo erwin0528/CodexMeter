@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
 package com.kmnexus.codexmeter.ui.motion
 
 import android.animation.ValueAnimator
@@ -9,8 +11,7 @@ import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -21,7 +22,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
@@ -31,7 +31,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.kmnexus.codexmeter.R
 import com.kmnexus.codexmeter.ui.theme.CodexMeterTheme
-import com.kmnexus.codexmeter.ui.theme.CodexMeterShapes
 
 @Composable
 internal fun rememberCodexMeterAnimatorsEnabled(): Boolean =
@@ -144,13 +143,13 @@ internal fun MotionQuotaRail(
         label = "quota_progress",
     )
 
-    LinearProgressIndicator(
+    // Material 3 Expressive 的波浪進度條：用量條變成一道靜止的小波浪（像貓碗裡的水）。
+    // waveSpeed = 0 讓波浪不一直流動，省電也不會拖慢首頁那群貓的動畫；滿格和空的時候自動變直線。
+    LinearWavyProgressIndicator(
         progress = { animatedFraction },
-        modifier = modifier
-            .fillMaxWidth()
-            .height(6.dp)
-            .clip(CodexMeterShapes.pill),
+        modifier = modifier.fillMaxWidth(),
         color = color,
         trackColor = trackColor,
+        waveSpeed = 0.dp,
     )
 }
