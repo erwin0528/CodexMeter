@@ -74,6 +74,17 @@ class GeminiUsageClientTest {
     }
 
     @Test
+    fun `usage query asks for the 2026-12 usage limits fields`() = runTest {
+        server.enqueue(MockResponse.Builder().code(200).body(usageBody).build())
+
+        client().fetchUsage(recentSession())
+
+        val url = server.takeRequest().url
+        assertEquals("2/5lDNmBrHIZkSoin7wYb4bP/STTnKMgWgTsrorauoKeg=", url.queryParameter("query_signature"))
+        assertTrue(url.queryParameter("variables")!!.contains("\"includeUsageLimits\":true"))
+    }
+
+    @Test
     fun `failed rotation still tries the usage query with existing cookies`() = runTest {
         server.enqueue(MockResponse.Builder().code(500).build())
         server.enqueue(MockResponse.Builder().code(200).body(usageBody).build())

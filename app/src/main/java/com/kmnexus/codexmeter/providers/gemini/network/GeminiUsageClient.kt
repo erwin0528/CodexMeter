@@ -137,11 +137,12 @@ class GeminiUsageClient(
 
         private const val USAGE_PATH = "/_/BardChatUi/graphql/schemas/GEMINI_WEB_GRAPHQL/executeQuery"
 
-        // UsagePageQuery 的 persisted query 簽章與變數（CodexBar docs/gemini.md，2026-11 版）。
-        private const val QUERY_SIGNATURE = "2/dWbCvkVB0X16r9NPnxifeOAAqdCqMf0xeWvau9yPy7g="
+        // UsagePageQuery 的 persisted query 簽章與變數（CodexBar docs/gemini.md，2026-12 版）。
+        // 2026-12 Google 換了簽章、多了 includeUsageLimits，舊簽章查回來的格式對不上，會顯示 error_provider_changed。
+        private const val QUERY_SIGNATURE = "2/5lDNmBrHIZkSoin7wYb4bP/STTnKMgWgTsrorauoKeg="
         private const val QUERY_VARIABLES =
             """{"g1Request":{"entrypoints":["GEMINI_USAGE_SETTINGS_UPGRADE_BANNER"]},""" +
-                """"workspaceRequest":{"recommendationsForSurfaceRequests":[]}}"""
+                """"workspaceRequest":{"recommendationsForSurfaceRequests":[]},"includeUsageLimits":true}"""
 
         private const val ROTATE_BODY = """[000,"-0000000000000000000"]"""
 
