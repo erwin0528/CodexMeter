@@ -13,7 +13,6 @@ import java.time.Instant
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 
 /**
@@ -31,29 +30,26 @@ class StatusPageServiceStatusReader(
     private val mutex = Mutex()
     private val cache = mutableMapOf<ProviderId, Pair<Instant, ServiceStatus?>>()
 
-    override suspend fun read(providerId: ProviderId): ServiceStatus? {
-        val url = urlFor(providerId) ?: return null
+    override suspend fun read(providerId: ProviderId): ServiceStatus? =
+        urlFor(providerId)?.let { url -> cachedOrFetch(providerId, url) }
+
+    private suspend fun cachedOrFetch(providerId: ProviderId, url: String): ServiceStatus? {
         val now = clock.instant()
-        mutex.withLock {
-            cache[providerId]?.let { (at, status) ->
-                if (Duration.between(at, now) < CACHE_TTL) return status
-            }
-        }
+        val cached = mutex.withLock { cache[providerId] }
+        if (cached != null && Duration.between(cached.first, now) < CACHE_TTL) return cached.second
         val status = fetch(url)
         mutex.withLock { cache[providerId] = now to status }
         return status
     }
 
     private suspend fun fetch(url: String): ServiceStatus? {
-        val body = try {
-            val response = httpClient.get(url)
-            if (response.statusCode !in HTTP_OK_RANGE) return null
-            response.body
+        val response = try {
+            httpClient.get(url)
         } catch (ignored: IOException) {
             // 狀態頁連不上不是大事：不顯示狀態燈就好
-            return null
+            null
         }
-        return parseStatusPage(body)
+        return response?.takeIf { it.statusCode in HTTP_OK_RANGE }?.let { parseStatusPage(it.body) }
     }
 
     internal companion object {
@@ -61,23 +57,22 @@ class StatusPageServiceStatusReader(
         private val HTTP_OK_RANGE = 200..299
         private val json = Json { ignoreUnknownKeys = true }
 
-        /** 把 status.json 轉成 [ServiceStatus]；看不懂的 indicator 當作沒有資料。 */
+        /** 把 status.json 轉成 [ServiceStatus]；看不懂的 indicator 或壞掉的 JSON 當作沒有資料。 */
         fun parseStatusPage(body: String): ServiceStatus? {
             val dto = try {
                 json.decodeFromString<StatusPageDto>(body)
-            } catch (ignored: SerializationException) {
-                return null
             } catch (ignored: IllegalArgumentException) {
-                return null
+                // SerializationException 也是 IllegalArgumentException 的一種
+                null
             }
-            val level = when (dto.status?.indicator) {
+            val level = when (dto?.status?.indicator) {
                 "none" -> ServiceStatusLevel.Operational
                 "minor" -> ServiceStatusLevel.Minor
                 "major" -> ServiceStatusLevel.Major
                 "critical" -> ServiceStatusLevel.Critical
-                else -> return null
+                else -> null
             }
-            return ServiceStatus(level, dto.status.description)
+            return level?.let { ServiceStatus(it, dto?.status?.description) }
         }
     }
 
