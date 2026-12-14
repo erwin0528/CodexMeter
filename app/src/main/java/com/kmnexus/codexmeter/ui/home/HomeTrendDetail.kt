@@ -87,6 +87,7 @@ internal fun HomeTrendDetailSheet(trend: HomeTrendUi, onDismiss: () -> Unit) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             } else {
+                HomeTrendHourChart(hours = hours, peak = peak)
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(CodexMeterSpacing.sm)) {
                     items(hours, key = { it.hourStart.toString() }) { hour ->
                         Row(
