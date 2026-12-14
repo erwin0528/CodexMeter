@@ -10,7 +10,7 @@
 3. **帳號／設定頁多兩樣玩具**（原本只有毛線球）
    - 小魚玩具：用陽台小魚抱枕的圖，物理跟毛線球一樣。
    - 羽毛：Canvas 畫的，甩出去會左右晃著慢慢飄下來（`FeatherFloat`），貓會跳起來撲，撲到羽毛往上彈。
-   - 貓只追「最後被甩的那一個」。程式在 `ui/home/PlayToyViews.kt`、`domain/cat/PlayToys.kt`。
+   - 貓只追「最後被甩的那一個」。程式在 `ui/home/PlayToy.kt`、`domain/cat/PlayToys.kt`。
 
 ## 驗證
 - 本機用 kotlinc 跑過 `PlayToysTest`、`CatPlayTest`、`FreeRoamTest`（17 個全過），`PoseBlend` 的邏輯也用暫時測試跑過。
