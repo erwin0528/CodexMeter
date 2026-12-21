@@ -4,6 +4,7 @@ import android.content.ComponentName
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
@@ -14,6 +15,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -26,7 +28,6 @@ import com.kmnexus.codexmeter.domain.quota.QuotaWindowDisplayKind
 import com.kmnexus.codexmeter.ui.theme.CodexMeterTheme
 import java.time.Instant
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.ExternalResource
@@ -74,7 +75,20 @@ class HomeTextClippingTest {
         QuotaResetLine(card(cappedByWeekly = true), now)
     }
 
+    /** 對照組：故意塞不下的字要真的被抓到，不然上面幾個測試綠燈也沒意義。 */
+    @Test
+    fun ellipsizedTextIsReportedAsClipped() {
+        val clipped = clippedTexts(HALF_CARD_TEXT_WIDTH, expectedTexts = 1) {
+            Text(text = "還有 11 小時 44 分重置，還有 11 小時 44 分重置", maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        assertEquals(1, clipped.size)
+    }
+
     private fun assertNothingClipped(width: Dp, expectedTexts: Int, content: @Composable () -> Unit) {
+        assertEquals(emptyList<String>(), clippedTexts(width, expectedTexts, content))
+    }
+
+    private fun clippedTexts(width: Dp, expectedTexts: Int, content: @Composable () -> Unit): List<String> {
         compose.setContent {
             CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, FONT_SCALE)) {
                 CodexMeterTheme { Column(Modifier.width(width)) { content() } }
@@ -82,14 +96,13 @@ class HomeTextClippingTest {
         }
         val nodes = compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Text)).fetchSemanticsNodes()
         assertEquals(expectedTexts, nodes.size)
-        nodes.forEach { node ->
+        return nodes.mapNotNull { node ->
             val layouts = mutableListOf<TextLayoutResult>()
             node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(layouts)
             val layout = layouts.single()
-            assertTrue(
-                "被切掉：「${layout.layoutInput.text}」 框 ${layout.size}，字高 ${layout.multiParagraph.height}",
-                !layout.hasVisualOverflow,
-            )
+            // 只看高度：被「…」吃掉也算在這裡。寬度那個旗標會把比欄位短的字誤報成溢出
+            "「${layout.layoutInput.text}」框 ${layout.size}，字高 ${layout.multiParagraph.height}"
+                .takeIf { layout.didOverflowHeight }
         }
     }
 
