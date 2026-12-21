@@ -453,7 +453,6 @@ class AppContainer private constructor(
             )
             val geminiSessionImporter = GeminiSessionImporter(
                 usageClient = geminiUsageClient,
-                sessionStore = sessionStore,
                 payloadCipher = payloadCipher,
                 clock = clock,
             )
