@@ -79,8 +79,15 @@ class SpriteFrameTest {
         val jumpOnly = setOf(ChubbyFrame.CROUCH, ChubbyFrame.LEAP)
         val walking = (0 until 100).map { ChubbyFrame.pick(CatActivity.Walk, it / 100f, 0f, false) }.toSet()
         assertTrue("walk used $walking", walking.none { it in jumpOnly })
-        assertEquals(ChubbyFrame.CROUCH, ChubbyFrame.pick(CatActivity.Crouch, 0f, 0f, false))
-        assertEquals(ChubbyFrame.LEAP, ChubbyFrame.pick(CatActivity.Air, 0f, 0f, false))
+    }
+
+    @Test
+    fun `chubby jump keeps one frame from take off to landing`() {
+        // 整隻貼地的 CROUCH 只要混進跳躍，看起來就像被壓扁
+        listOf(CatActivity.Crouch, CatActivity.Air, CatActivity.Land).forEach {
+            assertEquals(ChubbyFrame.LEAP, ChubbyFrame.pick(it, 0f, 0f, false))
+        }
+        assertEquals(ChubbyFrame.CROUCH, ChubbyFrame.pick(CatActivity.Stretch, 0f, 0f, false))
     }
 
     @Test

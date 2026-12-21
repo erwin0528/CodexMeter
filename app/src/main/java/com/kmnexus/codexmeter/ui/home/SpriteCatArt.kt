@@ -106,7 +106,7 @@ internal object SpriteFrame : SpriteFrames {
 /**
  * 胖胖貓：阿蝕用 Gemini 畫的第二套貓（胖橘貓、炭黑貓、深色模式發光線稿貓），純側面。
  * 一列 12 格、每格 160×160、腳底貼齊底部（tools/cutchubby.py 從 art/gemini/chubby 產生）：
- * 0～3 是走路循環，4 蹲低、5 身體拉長（起跳、飛撲用），6 站、7 低頭吃、8 吃飽瞇眼、9 側坐、10 蜷著睡、11 被摸開心。
+ * 0～3 是走路循環，4 貼地伸長（伸懶腰用）、5 身體拉長（起跳、空中、落地用），6 站、7 低頭吃、8 吃飽瞇眼、9 側坐、10 蜷著睡、11 被摸開心。
  */
 internal object ChubbyFrame : SpriteFrames {
     const val WALK_FIRST = 0
@@ -131,15 +131,16 @@ internal object ChubbyFrame : SpriteFrames {
     // 走路和跳躍的格子沒有備用版（換了腳步會亂），只換停下來的姿勢
     override fun alt(index: Int): Int = if (index in STAND..TAP) index + ALT_SHIFT else index
 
-    // 壓低身體、尾巴甩平的兩格：混在走路裡會上下彈，只給蹲低準備跳、飛撲用
+    // 壓低身體、尾巴甩平的兩格：混在走路裡會上下彈，走路不用。
+    // 跳躍從頭到尾都用 LEAP：CROUCH 整隻貼地，起跳落地各閃一下看起來像被壓扁，只留給伸懶腰
     const val CROUCH = 4
     const val LEAP = 5
 
     override fun pick(activity: CatActivity, stride: Float, t: Float, purring: Boolean): Int = when (activity) {
         // 一個步伐相位（0～1）走完四格：步伐跟著實際移動距離，走多快腳就換多快
         CatActivity.Walk, CatActivity.Trot -> WALK_FIRST + walkFrame(stride)
-        CatActivity.Crouch, CatActivity.Land -> CROUCH
-        CatActivity.Air, CatActivity.Stretch -> LEAP
+        CatActivity.Crouch, CatActivity.Air, CatActivity.Land -> LEAP
+        CatActivity.Stretch -> CROUCH
         CatActivity.Eat -> EAT
         CatActivity.Sleep -> SLEEP
         CatActivity.Groom -> HAPPY
@@ -182,6 +183,8 @@ internal fun SpriteCat(
     val time = remember { floatArrayOf(0f) }
     val frame = remember { mutableLongStateOf(0L) }
     val pose = remember { PoseBlend() }
+    val ease = remember { SquashEase() }
+    val currentActivity by rememberUpdatedState(activity)
     val currentSpeed by rememberUpdatedState(speed)
     LaunchedEffect(animate) {
         if (!animate) return@LaunchedEffect
@@ -191,6 +194,7 @@ internal fun SpriteCat(
             val dt = ((now - last) / NANOS).coerceIn(0f, MAX_DT)
             clock.advance(dt, currentSpeed() * sheet.frames.strideRate)
             time[0] += dt
+            ease.advance(spriteSquash(currentActivity(), clock.breath), dt)
             last = now
             frame.longValue = now
         }
@@ -203,7 +207,7 @@ internal fun SpriteCat(
         val picked = frames.pick(act, clock.stride, time[0], purring())
         val index = if (pose.useAlt) frames.alt(picked) else picked
         val fading = pose.show(index, act, time[0], animated = animate)
-        val (sx, sy) = squash(act, clock.breath)
+        val (sx, sy) = ease.current
         val side = minOf(size.width, size.height)
         val left = ((size.width - side) / 2f).roundToInt()
         val top = (size.height - side).roundToInt()

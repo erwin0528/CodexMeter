@@ -15,7 +15,7 @@ python3 -I tools/cutsprites.py art/gemini/cat_sheet_source.jpg art/gemini/decor_
 
 - `chubby/<orange|black_flow|outline_dark>/`：Gemini 交接包裡已去背的單張透明圖（六格走路＋站、吃、吃飽、坐、睡、被摸）。
 - `chubby/outline_dark/alt_*.png`：深色線稿貓的 6 張備用姿勢（站、吃、吃飽、坐、睡、被摸），2026-12-15 加入。
-- App 用的套圖是 `drawable-nodpi/cat_chubby_*.webp`（1 列 12 格：4 格走路、蹲低、拉長、6 個姿勢，每格 160×160；深色線稿貓多 6 格備用姿勢，共 18 格）。重做：
+- App 用的套圖是 `drawable-nodpi/cat_chubby_*.webp`（1 列 12 格：4 格走路、貼地伸懶腰、跳躍、6 個姿勢，每格 160×160；深色線稿貓多 6 格備用姿勢，共 18 格）。重做：
 
 ```bash
 python3 -I tools/cutchubby.py art/gemini/chubby app/src/main/res/drawable-nodpi
