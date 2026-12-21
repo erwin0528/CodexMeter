@@ -106,6 +106,7 @@ import com.kmnexus.codexmeter.ui.home.HomeCurrentQuotaStateLoader
 import com.kmnexus.codexmeter.ui.home.HomeRefreshUseCase
 import com.kmnexus.codexmeter.ui.home.HomeTrendHistoryLoader
 import com.kmnexus.codexmeter.ui.home.HomeRoute
+import com.kmnexus.codexmeter.ui.home.cappedSp
 import com.kmnexus.codexmeter.ui.motion.CodexMeterMotion
 import com.kmnexus.codexmeter.ui.motion.CodexMeterPageCascade
 import com.kmnexus.codexmeter.ui.motion.rememberCodexMeterAnimatorsEnabled
@@ -883,7 +884,7 @@ private fun RowScope.CodexMeterBottomBarItem(
                 role = Role.Tab,
                 onClick = onClick,
             )
-            .padding(vertical = 7.dp),
+            .padding(vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
@@ -900,7 +901,11 @@ private fun RowScope.CodexMeterBottomBarItem(
         )
         Text(
             text = stringResource(tab.labelResId),
-            style = MaterialTheme.typography.labelSmall,
+            // 膠囊高度固定，字最多跟著系統放大到 cappedSp 的上限，下緣才不會被切掉
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontSize = cappedSp(TAB_LABEL_FONT_DP),
+                lineHeight = cappedSp(TAB_LABEL_LINE_DP),
+            ),
             color = contentColor,
             maxLines = 1,
         )
@@ -944,3 +949,5 @@ private fun buildOAuthUrl(
 /** 底部分頁列那顆玻璃膠囊的大小；分頁上散步的貓站在它的上緣。 */
 private val BOTTOM_PILL_HEIGHT = 68.dp
 private const val BOTTOM_PILL_WIDTH_FRACTION = 0.86f
+private const val TAB_LABEL_FONT_DP = 12f
+private const val TAB_LABEL_LINE_DP = 16f

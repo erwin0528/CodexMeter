@@ -8,7 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
@@ -134,7 +134,7 @@ private fun ThemeSwatch(theme: ColorTheme, selected: Boolean, onSelect: () -> Un
             textAlign = TextAlign.Center,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.height(LABEL_HEIGHT).fillMaxWidth(),
+            modifier = Modifier.heightIn(min = LABEL_HEIGHT).fillMaxWidth(),
         )
     }
 }

@@ -1,7 +1,7 @@
 package com.kmnexus.codexmeter.ui.home
 
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -14,7 +14,8 @@ import com.kmnexus.codexmeter.domain.quota.ProviderPools
 
 /**
  * 帳號列下面一行「額度池」：同一家的帳號合起來看，平均還剩多少、幾碗還能用。
- * 例：「Gemini ×2 平均剩 64%（2 碗能用）· Claude 剩 40%」。只有兩個以上帳號才顯示，固定一行高。
+ * 例：「Gemini ×2 平均剩 64%（2 碗能用）· Claude 剩 40%」。只有兩個以上帳號才顯示。
+ * 高度跟著字走，不能鎖死：系統字放大時會把字的下半截切掉。
  */
 @Suppress("FunctionNaming") // Compose 元件慣例用大寫開頭
 @Composable
@@ -36,9 +37,9 @@ internal fun HomePoolLine(choices: List<HomeAccountChoiceUi>) {
         text = parts.joinToString(" · "),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        maxLines = 1,
+        maxLines = POOL_MAX_LINES,
         overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.fillMaxWidth().height(POOL_ROW_HEIGHT),
+        modifier = Modifier.fillMaxWidth().heightIn(min = POOL_ROW_MIN_HEIGHT),
     )
 }
 
@@ -47,4 +48,5 @@ internal fun providerLabel(providerKey: String): String =
     providerKey.replace('_', ' ').replaceFirstChar { it.uppercaseChar() }
 
 private const val MIN_ACCOUNTS = 2
-private val POOL_ROW_HEIGHT = 18.dp
+private const val POOL_MAX_LINES = 2
+private val POOL_ROW_MIN_HEIGHT = 18.dp
