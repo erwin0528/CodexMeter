@@ -5,7 +5,7 @@ import androidx.compose.ui.Modifier
 import com.kmnexus.codexmeter.domain.cat.CatActivity
 import com.kmnexus.codexmeter.domain.theme.CatStyle
 
-/** 會跑跳的畫風（麻糬圓貓、流線貓、胖胖貓）共用的入口：同一套動作，依設定換畫法。 */
+/** 會跑跳的畫風（麻糬圓貓、胖胖貓）共用的入口：同一套動作，依設定換畫法。 */
 @Suppress("FunctionNaming", "LongParameterList") // Compose 元件；每個參數都是畫一隻貓必要的即時狀態
 @Composable
 internal fun StyledCat(
@@ -40,11 +40,6 @@ internal fun StyledCat(
  * 深色模式的黑貓用發光線稿那張，不然黑貓會融進深色背景。
  */
 internal fun spriteSheetFor(style: CatStyle, black: Boolean, dark: Boolean): SpriteSheet? = when (style) {
-    CatStyle.SLEEK -> when {
-        !black -> SpriteSheet.SAND
-        dark -> SpriteSheet.OUTLINE_DARK
-        else -> SpriteSheet.BLACK
-    }
     CatStyle.CHUBBY -> when {
         !black -> SpriteSheet.CHUBBY_ORANGE
         dark -> SpriteSheet.CHUBBY_OUTLINE_DARK

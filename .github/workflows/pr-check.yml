@@ -55,7 +55,7 @@ jobs:
         run: ./gradlew detekt :app:testDebugUnitTest :app:lintDebug --no-daemon --stacktrace
 
       # 把貓咪截圖重新拍一次，放進 artifact，合併前可以先下載來看長怎樣。
-      # round_cat_activities 有麻糬圓貓、流線貓、胖胖貓；cat_terrace、cat_family 是 Q 版貓。
+      # round_cat_activities 有麻糬圓貓、胖胖貓；cat_terrace、cat_family 是 Q 版貓。
       # repo 裡本來就有舊圖，所以先刪掉再拍：沒拍出來才會真的缺檔，不會拿舊圖矇混過關。
       - name: Record cat screenshots
         env:

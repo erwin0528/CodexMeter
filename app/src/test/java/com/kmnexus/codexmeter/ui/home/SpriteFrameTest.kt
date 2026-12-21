@@ -11,32 +11,6 @@ import org.junit.Test
 
 class SpriteFrameTest {
     @Test
-    fun `every activity at any time maps to a real frame`() {
-        val rnd = Random(3)
-        val weird = floatArrayOf(Float.NaN, Float.POSITIVE_INFINITY, -5f, 0f, 1e9f)
-        repeat(20_000) {
-            val t = if (rnd.nextInt(10) == 0) weird[rnd.nextInt(weird.size)] else rnd.nextFloat() * 1_000f
-            val stride = if (rnd.nextInt(10) == 0) weird[rnd.nextInt(weird.size)] else rnd.nextFloat() * 3f
-            val frame = SpriteFrame.pick(CatActivity.entries.random(rnd), stride, t, rnd.nextBoolean())
-            assertTrue("frame $frame", frame in 0 until SpriteFrame.COUNT)
-        }
-    }
-
-    @Test
-    fun `walking alternates the two crouch frames`() {
-        assertEquals(SpriteFrame.CROUCH_A, SpriteFrame.pick(CatActivity.Walk, 0.2f, 0f, false))
-        assertEquals(SpriteFrame.CROUCH_B, SpriteFrame.pick(CatActivity.Walk, 0.7f, 0f, false))
-        assertEquals(SpriteFrame.SLEEP, SpriteFrame.pick(CatActivity.Sleep, 0f, 0f, false))
-        assertEquals(SpriteFrame.HAPPY, SpriteFrame.pick(CatActivity.Sit, 0f, 2f, true))
-    }
-
-    @Test
-    fun `sitting cat blinks now and then`() {
-        assertEquals(SpriteFrame.BLINK, SpriteFrame.pick(CatActivity.Sit, 0f, 4.25f, false))
-        assertEquals(SpriteFrame.IDLE_SIT, SpriteFrame.pick(CatActivity.Sit, 0f, 3f, false))
-    }
-
-    @Test
     fun `bowl looks follow the quota`() {
         assertEquals(BowlLook.EMPTY, bowlLook(0f))
         assertEquals(BowlLook.EMPTY, bowlLook(Float.NaN))
@@ -48,9 +22,9 @@ class SpriteFrameTest {
     }
 
     @Test
-    fun `retired ink style becomes the sleek cat`() {
-        assertEquals(CatStyle.SLEEK, CatStyle.fromStorage("ink"))
-        assertEquals(CatStyle.ROUND, CatStyle.fromStorage("real_2d"))
+    fun `retired styles fall back to the round cat`() {
+        // 手機裡還存著已經刪掉的畫風：回到預設貓，不能閃退
+        listOf("ink", "sleek", "real_2d", "", null).forEach { assertEquals(CatStyle.ROUND, CatStyle.fromStorage(it)) }
         CatStyle.entries.forEach { assertEquals(it, CatStyle.fromStorage(it.storageValue)) }
     }
 
@@ -105,7 +79,6 @@ class SpriteFrameTest {
         assertEquals(SpriteSheet.CHUBBY_ORANGE, spriteSheetFor(CatStyle.CHUBBY, black = false, dark = true))
         assertEquals(SpriteSheet.CHUBBY_BLACK, spriteSheetFor(CatStyle.CHUBBY, black = true, dark = false))
         assertEquals(SpriteSheet.CHUBBY_OUTLINE_DARK, spriteSheetFor(CatStyle.CHUBBY, black = true, dark = true))
-        assertEquals(SpriteSheet.OUTLINE_DARK, spriteSheetFor(CatStyle.SLEEK, black = true, dark = true))
         assertEquals(null, spriteSheetFor(CatStyle.ROUND, black = false, dark = false))
         assertEquals(CatStyle.CHUBBY, CatStyle.fromStorage("chubby"))
     }
@@ -117,8 +90,6 @@ class SpriteFrameTest {
         // 走路格沒有備用版
         (0 until ChubbyFrame.WALK_FRAMES).forEach { assertEquals(it, ChubbyFrame.alt(it)) }
         (0 until ChubbyFrame.COUNT).forEach { assertTrue(ChubbyFrame.alt(it) in 0 until ChubbyFrame.COUNT_WITH_ALT) }
-        // 流線貓沒有備用姿勢
-        (0 until SpriteFrame.COUNT).forEach { assertEquals(it, SpriteFrame.alt(it)) }
         assertTrue(SpriteSheet.CHUBBY_OUTLINE_DARK.altPoses)
         assertFalse(SpriteSheet.CHUBBY_ORANGE.altPoses)
     }

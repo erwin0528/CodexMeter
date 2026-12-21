@@ -276,7 +276,7 @@ private fun BoxScope.PerchingCat(
 /** 畫風、深淺色、特效等級：兩隻貓共用。 */
 private class CatLook(val style: CatStyle, val dark: Boolean, val level: CatEffectsLevel)
 
-// 麻糬圓貓、流線貓都是方的：寬高一樣
+// 麻糬圓貓、胖胖貓都是方的：寬高一樣
 internal val CAT_W: Dp = 48.dp
 internal val CAT_H: Dp = 48.dp
 private const val PERCH_INSET = 10f

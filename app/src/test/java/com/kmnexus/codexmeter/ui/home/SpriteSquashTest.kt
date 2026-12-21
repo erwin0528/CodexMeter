@@ -43,7 +43,7 @@ class SpriteSquashTest {
     @Test
     fun `drawn cats keep only the ceiling flip from the outer layer`() {
         assertEquals(1f, CatStyle.CHUBBY.outerScaleY(0.86f), 0f)
-        assertEquals(-1f, CatStyle.SLEEK.outerScaleY(-1f), 0f)
+        assertEquals(-1f, CatStyle.CHUBBY.outerScaleY(-1f), 0f)
         assertEquals(0.86f, CatStyle.ROUND.outerScaleY(0.86f), 0f)
     }
 

@@ -21,15 +21,8 @@ import com.kmnexus.codexmeter.domain.cat.CatActivity
 import kotlin.math.floor
 import kotlin.math.roundToInt
 
-/**
- * 流線貓：阿蝕用 Gemini 畫的 13 格貓咪套圖（沙金貓、炭黑貓、深色模式的發光線稿貓）。
- * 每張套圖是一列 13 格、每格 160×160、底部對齊；這裡依動作挑格子，
- * 走路時「壓低 A／壓低 B」兩格交替就是步伐，閒著會眨眼、歪頭、回頭看。
- */
+/** 用套圖畫的貓：每張套圖是一列、每格 160×160、底部對齊，依動作挑格子。 */
 internal enum class SpriteSheet(val res: Int, val frames: SpriteFrames, val altPoses: Boolean = false) {
-    SAND(R.drawable.cat_sheet_sand, SpriteFrame),
-    BLACK(R.drawable.cat_sheet_black, SpriteFrame),
-    OUTLINE_DARK(R.drawable.cat_sheet_outline_dark, SpriteFrame),
     CHUBBY_ORANGE(R.drawable.cat_chubby_orange, ChubbyFrame),
     CHUBBY_BLACK(R.drawable.cat_chubby_black, ChubbyFrame),
     // 深色線稿貓的套圖多 6 格備用姿勢（第 12～17 格），每次停下來隨機挑一組
@@ -48,59 +41,6 @@ internal interface SpriteFrames {
 
     /** 有備用姿勢的套圖：把 [pick] 挑到的格子換成備用那格；沒有備用的格子原樣回傳。 */
     fun alt(index: Int): Int = index
-}
-
-/** 套圖裡每一格是什麼（照 Gemini 交接包的索引）。 */
-internal object SpriteFrame : SpriteFrames {
-    const val IDLE_SIT = 0
-    const val HEAD_TILT = 1
-    const val WINK = 2
-    const val BLINK = 3
-    const val HAPPY = 4
-    const val HAPPY_OPEN = 5
-    const val SLEEP = 6
-    const val GROOM = 7
-    const val LOAF = 8
-    const val ALERT = 9
-    const val LOOK_BACK = 10
-    const val CROUCH_A = 11
-    const val CROUCH_B = 12
-    const val CELL = 160
-    const val COUNT = 13
-    override val cell: Int get() = CELL
-
-    /** 閒著的時候偶爾換的小表情：歪頭、眨一隻眼、回頭看、開心。 */
-    private val IDLE_ACCENTS = intArrayOf(HEAD_TILT, WINK, LOOK_BACK, HAPPY, HEAD_TILT, ALERT)
-
-    /**
-     * 依動作挑格子。stride 是步伐相位（0～1），t 是經過秒數（拿來排眨眼、小表情）。
-     * 純計算，好測：每個動作一定落在 0～12 之間。
-     */
-    override fun pick(activity: CatActivity, stride: Float, t: Float, purring: Boolean): Int = when (activity) {
-        CatActivity.Walk, CatActivity.Trot -> if (stride % 1f < HALF) CROUCH_A else CROUCH_B
-        CatActivity.Crouch, CatActivity.Land, CatActivity.Eat -> CROUCH_A
-        CatActivity.Air, CatActivity.Stretch -> CROUCH_B
-        CatActivity.Sleep -> SLEEP
-        CatActivity.Groom -> GROOM
-        CatActivity.Loaf, CatActivity.Lie -> LOAF
-        CatActivity.Dragged -> HEAD_TILT
-        CatActivity.Stand -> ALERT
-        CatActivity.Sit -> if (purring) HAPPY else idle(t)
-    }
-
-    // 每 4.3 秒眨一次眼（閉 0.18 秒）；每 7 秒的開頭 1.4 秒換一個小表情（輪流，不隨機，同一秒畫兩次結果一樣）
-    private fun idle(t: Float): Int = when {
-        !t.isFinite() || t < 0f -> IDLE_SIT
-        t % BLINK_PERIOD > BLINK_PERIOD - BLINK_SECONDS -> BLINK
-        t % ACCENT_PERIOD < ACCENT_SECONDS -> IDLE_ACCENTS[floor(t / ACCENT_PERIOD).toInt().mod(IDLE_ACCENTS.size)]
-        else -> IDLE_SIT
-    }
-
-    private const val HALF = 0.5f
-    private const val BLINK_PERIOD = 4.3f
-    private const val BLINK_SECONDS = 0.18f
-    private const val ACCENT_PERIOD = 7f
-    private const val ACCENT_SECONDS = 1.4f
 }
 
 /**

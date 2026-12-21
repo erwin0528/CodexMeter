@@ -79,7 +79,6 @@ internal fun ColorThemeCard(style: SettingsColorStyle, onChanged: (SettingsColor
             SegmentedChoice(
                 options = listOf(
                     CatStyle.ROUND to R.string.settings_cat_style_real,
-                    CatStyle.SLEEK to R.string.settings_cat_style_sleek,
                     CatStyle.CHUBBY to R.string.settings_cat_style_chubby,
                     CatStyle.CLASSIC to R.string.settings_cat_style_classic,
                 ),

@@ -152,16 +152,15 @@ PR #10 合併時 detekt 還沒過，所以那次自動發版失敗（已驗證�
   - `CatHeadMood`：小工具、通知用的靜態貓頭表情
 - **畫法**：`ui/home/`（`StyledCat`、`SpriteCatArt`、`RoundCatArt`、`CatWalker`、`RoamingCats`、`BalconyScene`、`PoseBlend`、`PlayToyViews`…）
 
-### 四種畫風（`domain/theme/CatStyle.kt`，全部保留）
+### 三種畫風（`domain/theme/CatStyle.kt`）
 
 | 畫風 | 存值 | 怎麼畫 |
 | --- | --- | --- |
 | 麻糬圓貓（預設） | `round` | 程式用 Canvas 畫 |
-| 流線貓 | `sleek` | 套圖，1 列 13 格 |
 | 胖胖貓 | `chubby` | 套圖，1 列 12 格；深色模式黑貓 18 格（多 6 個備用姿勢） |
 | Q 版直立 | `classic` | 站在陽台，不跑 |
 
-舊值 `ink`（試做過的水墨貓）會自動換成流線貓。
+舊值 `ink`（水墨貓）、`sleek`（流線貓，2026-12-22 刪除）會回到麻糬圓貓。
 
 ### 美術素材和工具
 

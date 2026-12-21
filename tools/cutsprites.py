@@ -12,7 +12,6 @@ from scipy import ndimage
 
 CELL = 160          # 貓咪每格 160×160，底部對齊、水平置中
 FRAMES = 13
-BLINK, HAPPY = 3, 4  # 對應 SpriteCatArt.kt 的 SpriteFrame
 
 
 def find_dark_band(rgb):
@@ -97,46 +96,6 @@ def by_components(row, want=FRAMES):
     return out
 
 
-# 深色那列最後兩隻（壓低 A、壓低 B）：A 的耳尖貼著 B 的尾巴，投影切會把 A 的頭切成兩半。
-# 照原圖手描一條分界線（整張原圖的 x, y），左邊算 A、右邊算 B。
-CROUCH_SPLIT = [(2263, 797), (2263, 889), (2270, 906), (2284, 943), (2288, 981), (2263, 1018), (2261, 1093)]
-
-# A 後腳斷掉的那段線（整張原圖的 x, y）
-BROKEN_LEG = [(2116, 1024), (2125, 1040), (2131, 1068)]
-
-
-def split_dark_crouch(rgb, alpha_row, y0, outer_x):
-    """
-    重切深色列最後兩格。A 的腳邊線條有斷，去背會從缺口灌進身體變成鏤空：
-    先補好斷線、填滿成整塊剪影，剪影裡面一律用原圖顏色、不透明。
-    outer_x 是前一隻貓的右邊界。
-    """
-    h, w = alpha_row.shape[:2]
-    ys = np.arange(h) + y0
-    cut = np.interp(ys, [p[1] for p in CROUCH_SPLIT], [p[0] for p in CROUCH_SPLIT])[:, None]
-    xs = np.arange(w)[None, :]
-    line = alpha_row[..., 3] > 128
-    out = []
-    for side in ((xs >= outer_x) & (xs < cut), xs >= cut):
-        part = drop_specks(np.where(side[..., None], alpha_row, 0).astype(np.uint8), min_area=30)
-        m = (part[..., 3] > 128) & line
-        # 在斷線的地方補一筆，線稿才圍得起來；其他地方不動，凹進去的地方才不會被塗滿
-        bridge = np.zeros_like(m)
-        for (ax, ay), (bx, by) in zip(BROKEN_LEG, BROKEN_LEG[1:]):
-            t = np.linspace(0, 1, 200)
-            bridge[np.rint(ay + (by - ay) * t).astype(int) - y0, np.rint(ax + (bx - ax) * t).astype(int)] = True
-        m = m | (ndimage.binary_dilation(bridge, iterations=2) & side)
-        solid = ndimage.binary_fill_holes(ndimage.binary_closing(np.pad(m, 20))[20:-20, 20:-20])
-        # 鬍鬚這種細線不是身體，收掉
-        solid = ndimage.binary_opening(solid, iterations=3)
-        inside = solid & (ndimage.distance_transform_edt(solid) > 2)
-        part[inside, :3] = rgb[y0:y0 + h][inside]
-        part[inside, 3] = 255
-        cols = np.where(part[..., 3].max(axis=0) > 20)[0]
-        out.append(part[:, cols.min():cols.max() + 1])
-    return out
-
-
 def drop_specks(piece, min_area=400):
     """拿掉格子裡的小雜點（旁邊那隻貓的尾巴尖、JPEG 噪點），只留大塊的。"""
     piece = piece.copy()
@@ -201,7 +160,6 @@ def cut_cats(path, out):
     a = dark_rgba[..., 3] > 128
     y0, y1 = bands(a, axis=1, min_gap=6, min_size=60)[0]
     rows.append(dark_rgba[y0:y1])
-    dark_top = dark_y + y0
     names = ["sand", "black", "outline_dark"]
 
     report = {}
@@ -215,14 +173,9 @@ def cut_cats(path, out):
             segs = None
         crops = []
         pieces = by_components(row) if segs is None else [drop_specks(row[:, x0:x1]) for x0, x1 in segs]
-        if name == "outline_dark":
-            pieces[-2:] = split_dark_crouch(rgb, row, dark_top, outer_x=2058)
         for piece in pieces:
             ys = np.where(piece[..., 3].max(axis=1) > 20)[0]
             crops.append(piece[ys[0]:ys[-1] + 1])
-        if name != "sand":
-            # 黑貓、線稿貓的「閉眼」那格原圖就畫壞（一隻眼睛糊成一團），改用兩眼都瞇起來的「開心」
-            crops[BLINK] = crops[HAPPY]
         # 同一列用同一個縮放比例：貓的大小才一致
         scale = min(CELL * 0.96 / max(c.shape[0] for c in crops), CELL * 0.96 / max(c.shape[1] for c in crops))
         sheet = Image.new("RGBA", (CELL * FRAMES, CELL), (0, 0, 0, 0))
