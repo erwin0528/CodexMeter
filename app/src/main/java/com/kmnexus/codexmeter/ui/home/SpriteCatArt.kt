@@ -40,6 +40,9 @@ internal enum class SpriteSheet(val res: Int, val frames: SpriteFrames, val altP
 internal interface SpriteFrames {
     val cell: Int
 
+    /** 走完一輪腳步的速度倍率：1 是麻糬圓貓的小碎步，腿畫得長、一步跨得遠的套圖要調低，腳才不會抖。 */
+    val strideRate: Float get() = 1f
+
     /** stride 是步伐相位（0～1），t 是經過秒數。回傳第幾格。 */
     fun pick(activity: CatActivity, stride: Float, t: Float, purring: Boolean): Int
 
@@ -103,11 +106,11 @@ internal object SpriteFrame : SpriteFrames {
 /**
  * 胖胖貓：阿蝕用 Gemini 畫的第二套貓（胖橘貓、炭黑貓、深色模式發光線稿貓），純側面。
  * 一列 12 格、每格 160×160、腳底貼齊底部（tools/cutchubby.py 從 art/gemini/chubby 產生）：
- * 0～5 是真的六格走路循環，6 站、7 低頭吃、8 吃飽瞇眼、9 側坐、10 蜷著睡、11 被摸開心。
+ * 0～3 是走路循環，4 蹲低、5 身體拉長（起跳、飛撲用），6 站、7 低頭吃、8 吃飽瞇眼、9 側坐、10 蜷著睡、11 被摸開心。
  */
 internal object ChubbyFrame : SpriteFrames {
     const val WALK_FIRST = 0
-    const val WALK_FRAMES = 6
+    const val WALK_FRAMES = 4
     const val STAND = 6
     const val EAT = 7
     const val HAPPY = 8
@@ -122,15 +125,18 @@ internal object ChubbyFrame : SpriteFrames {
     private const val ALT_SHIFT = COUNT_WITH_ALT - COUNT
     override val cell: Int get() = CELL
 
-    // 走路六格沒有備用版（換了腳步會亂），只換停下來的姿勢
+    // 一輪跨兩步、共約 44dp，跟圖上腳張開的寬度對得起來
+    override val strideRate: Float get() = STRIDE_RATE
+
+    // 走路和跳躍的格子沒有備用版（換了腳步會亂），只換停下來的姿勢
     override fun alt(index: Int): Int = if (index in STAND..TAP) index + ALT_SHIFT else index
 
-    // 走路六格裡最低、最長的兩格：蹲低準備跳、飛撲時身體拉長
-    private const val CROUCH = 4
-    private const val LEAP = 1
+    // 壓低身體、尾巴甩平的兩格：混在走路裡會上下彈，只給蹲低準備跳、飛撲用
+    const val CROUCH = 4
+    const val LEAP = 5
 
     override fun pick(activity: CatActivity, stride: Float, t: Float, purring: Boolean): Int = when (activity) {
-        // 一個步伐相位（0～1）走完六格：步伐跟著實際移動距離，走多快腳就換多快
+        // 一個步伐相位（0～1）走完四格：步伐跟著實際移動距離，走多快腳就換多快
         CatActivity.Walk, CatActivity.Trot -> WALK_FIRST + walkFrame(stride)
         CatActivity.Crouch, CatActivity.Land -> CROUCH
         CatActivity.Air, CatActivity.Stretch -> LEAP
@@ -155,6 +161,7 @@ internal object ChubbyFrame : SpriteFrames {
         else -> SIT
     }
 
+    private const val STRIDE_RATE = 0.5f
     private const val SMILE_PERIOD = 6f
     private const val SMILE_SECONDS = 0.9f
 }
@@ -182,7 +189,7 @@ internal fun SpriteCat(
         while (true) {
             val now = withFrameNanos { it }
             val dt = ((now - last) / NANOS).coerceIn(0f, MAX_DT)
-            clock.advance(dt, currentSpeed())
+            clock.advance(dt, currentSpeed() * sheet.frames.strideRate)
             time[0] += dt
             last = now
             frame.longValue = now

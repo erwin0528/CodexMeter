@@ -67,11 +67,20 @@ class SpriteFrameTest {
     }
 
     @Test
-    fun `chubby walk goes through all six walk frames in order`() {
-        val frames = (0 until 12).map { ChubbyFrame.pick(CatActivity.Walk, it / 12f + 0.01f, 0f, false) }
-        assertEquals(listOf(0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5), frames)
-        // 負的相位也要轉得回 0～5
-        assertEquals(5, ChubbyFrame.pick(CatActivity.Walk, -0.05f, 0f, false))
+    fun `chubby walk goes through the four walk frames in order`() {
+        val frames = (0 until 8).map { ChubbyFrame.pick(CatActivity.Walk, it / 8f + 0.01f, 0f, false) }
+        assertEquals(listOf(0, 0, 1, 1, 2, 2, 3, 3), frames)
+        // 負的相位也要轉得回 0～3
+        assertEquals(3, ChubbyFrame.pick(CatActivity.Walk, -0.05f, 0f, false))
+    }
+
+    @Test
+    fun `chubby walk never uses the low crouch and leap frames`() {
+        val jumpOnly = setOf(ChubbyFrame.CROUCH, ChubbyFrame.LEAP)
+        val walking = (0 until 100).map { ChubbyFrame.pick(CatActivity.Walk, it / 100f, 0f, false) }.toSet()
+        assertTrue("walk used $walking", walking.none { it in jumpOnly })
+        assertEquals(ChubbyFrame.CROUCH, ChubbyFrame.pick(CatActivity.Crouch, 0f, 0f, false))
+        assertEquals(ChubbyFrame.LEAP, ChubbyFrame.pick(CatActivity.Air, 0f, 0f, false))
     }
 
     @Test
@@ -98,7 +107,7 @@ class SpriteFrameTest {
     fun `alt poses only replace still poses of the chubby sheet`() {
         assertEquals(12, ChubbyFrame.alt(ChubbyFrame.STAND))
         assertEquals(ChubbyFrame.COUNT_WITH_ALT - 1, ChubbyFrame.alt(ChubbyFrame.TAP))
-        // 走路六格沒有備用版
+        // 走路格沒有備用版
         (0 until ChubbyFrame.WALK_FRAMES).forEach { assertEquals(it, ChubbyFrame.alt(it)) }
         (0 until ChubbyFrame.COUNT).forEach { assertTrue(ChubbyFrame.alt(it) in 0 until ChubbyFrame.COUNT_WITH_ALT) }
         // 流線貓沒有備用姿勢
