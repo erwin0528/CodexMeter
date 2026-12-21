@@ -110,7 +110,7 @@ class UiGoldenScreenshotTest {
     }
 
     private fun withGoldenEnvironment(block: () -> Unit) {
-        pinGoldenEnvironment(block)
+        pinGoldenEnvironment(block = block)
     }
 
     // endregion

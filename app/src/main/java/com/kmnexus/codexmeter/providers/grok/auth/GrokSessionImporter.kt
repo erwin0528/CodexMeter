@@ -16,7 +16,6 @@ import java.time.Clock
 import java.time.Instant
 import kotlinx.coroutines.CancellationException
 
-/** Provider-account identity decoded from the id_token (fallback access_token) JWT claims. */
 data class GrokLoginIdentity(
     val accountId: String?,
     val email: String?,
@@ -30,12 +29,6 @@ data class GrokLoginIdentity(
             ")"
 }
 
-/**
- * Two-phase device-code session import mirroring CodexSessionImporter: `prepareDeviceCodeSession`
- * only holds the freshly polled OAuth session (token + identity), and
- * `commitPreparedDeviceCodeSession` validates it through the official billing endpoint before
- * anything is encrypted or persisted. A billing failure leaves the store untouched.
- */
 class GrokSessionImporter(
     private val billingClient: BillingClient,
     private val importPersistence: ImportPersistence,
@@ -45,7 +38,6 @@ class GrokSessionImporter(
     private val clock: Clock,
 ) : SessionImporter {
 
-    /** Caches the candidate session derived from a device-code token; no I/O happens here. */
     suspend fun prepareDeviceCodeSession(
         oauthToken: GrokOAuthToken,
         identity: GrokLoginIdentity,
@@ -64,11 +56,10 @@ class GrokSessionImporter(
             ),
         )
 
-    /**
-     * Validates the prepared session against the billing endpoint, then persists account, envelope
-     * and first snapshot atomically. Nothing is written when validation or persistence fails.
-     */
-    suspend fun commitPreparedDeviceCodeSession(preparedImport: PreparedImport): Result {
+    suspend fun commitPreparedDeviceCodeSession(
+        preparedImport: PreparedImport,
+        allowNewRow: Boolean = true,
+    ): Result {
         val billingResult = try {
             billingClient.fetchBilling(preparedImport.session.accessToken)
         } catch (exception: CancellationException) {
@@ -91,6 +82,7 @@ class GrokSessionImporter(
             is GrokBillingClient.Result.Success -> persistValidatedSession(
                 preparedImport = preparedImport,
                 billingResult = billingResult,
+                allowNewRow = allowNewRow,
             )
         }
     }
@@ -98,6 +90,7 @@ class GrokSessionImporter(
     private suspend fun persistValidatedSession(
         preparedImport: PreparedImport,
         billingResult: GrokBillingClient.Result.Success,
+        allowNewRow: Boolean,
     ): Result =
         try {
             val fetchedAt = clock.instant()
@@ -134,6 +127,8 @@ class GrokSessionImporter(
                 account = account,
                 sessionEnvelope = envelope,
                 snapshot = snapshot,
+                allowNewRow = allowNewRow,
+                expectedLocalAccountId = preparedImport.expectedLocalAccountId,
             )
 
             Result.Success(
@@ -156,15 +151,12 @@ class GrokSessionImporter(
     }
 
     fun interface ImportPersistence {
-        /**
-         * Saves a validated import atomically and returns the actual committed records.
-         * Implementations that reconcile an existing provider account must canonicalize
-         * every local-account-derived field, including snapshot IDs.
-         */
         suspend fun save(
             account: ProviderAccount,
             sessionEnvelope: ProviderSessionEnvelope,
             snapshot: QuotaSnapshot,
+            allowNewRow: Boolean,
+            expectedLocalAccountId: LocalAccountId?,
         ): CommittedImport
     }
 
@@ -195,6 +187,7 @@ class GrokSessionImporter(
 
     data class PreparedImport(
         val session: GrokSessionPayload,
+        val expectedLocalAccountId: LocalAccountId? = null,
     ) {
         override fun toString(): String = "PreparedImport(session=[REDACTED])"
     }
@@ -217,10 +210,13 @@ class GrokSessionImporter(
         apiKey: String,
         account: ProviderAccount,
         apiBaseUrl: String?,
-    ): kotlin.Result<QuotaSnapshot> =
+    ): kotlin.Result<com.kmnexus.codexmeter.providers.ValidatedSessionImport> =
         kotlin.Result.failure(UnsupportedOperationException("Grok does not support API key auth"))
 
-    override suspend fun importFromCookie(cookieJson: String, account: ProviderAccount): kotlin.Result<QuotaSnapshot> =
+    override suspend fun importFromCookie(
+        cookieJson: String,
+        account: ProviderAccount,
+    ): kotlin.Result<com.kmnexus.codexmeter.providers.ValidatedSessionImport> =
         kotlin.Result.failure(UnsupportedOperationException("Grok does not support cookie auth"))
 
     override suspend fun importFromOAuthPkce(
@@ -228,7 +224,7 @@ class GrokSessionImporter(
         verifier: String,
         redirectUri: String,
         account: ProviderAccount,
-    ): kotlin.Result<QuotaSnapshot> =
+    ): kotlin.Result<com.kmnexus.codexmeter.providers.ValidatedSessionImport> =
         kotlin.Result.failure(UnsupportedOperationException("Grok does not support OAuth PKCE auth"))
 
     private companion object {

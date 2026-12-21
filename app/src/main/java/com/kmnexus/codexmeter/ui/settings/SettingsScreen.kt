@@ -122,8 +122,7 @@ fun SettingsRoute(
     val diagnosticsClipboardLabel = stringResource(R.string.settings_diagnostics_clipboard_label)
     var pendingPermissionTarget by remember { mutableStateOf<SettingsNotificationPermissionTarget?>(null) }
     var batteryOptimizationIgnored by remember { mutableStateOf(context.isIgnoringBatteryOptimizations()) }
-    // The system dialog always returns RESULT_CANCELED, so re-read PowerManager on return instead of
-    // trusting the result code to decide whether the hint should disappear.
+    // System dialog always returns RESULT_CANCELED; re-read PowerManager on return.
     val batteryOptimizationLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult(),
     ) {

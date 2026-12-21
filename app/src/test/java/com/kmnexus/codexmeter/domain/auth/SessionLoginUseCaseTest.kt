@@ -1,6 +1,7 @@
 package com.kmnexus.codexmeter.domain.auth
 
 import androidx.room.Room
+import com.kmnexus.codexmeter.core.concurrency.VersionedStateGuard
 import com.kmnexus.codexmeter.data.local.db.CodexMeterDatabase
 import com.kmnexus.codexmeter.data.preferences.CurrentAccountSelection
 import com.kmnexus.codexmeter.data.preferences.CurrentAccountStore
@@ -11,7 +12,9 @@ import com.kmnexus.codexmeter.domain.model.SnapshotId
 import com.kmnexus.codexmeter.domain.quota.QuotaSnapshot
 import com.kmnexus.codexmeter.domain.quota.QuotaSnapshotSource
 import com.kmnexus.codexmeter.providers.SessionImportRouter
+import com.kmnexus.codexmeter.data.secure.ProviderSessionEnvelope
 import com.kmnexus.codexmeter.providers.SessionImporter
+import com.kmnexus.codexmeter.providers.ValidatedSessionImport
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
@@ -37,19 +40,21 @@ class SessionLoginUseCaseTest {
             apiKey: String,
             account: ProviderAccount,
             apiBaseUrl: String?,
-        ): Result<QuotaSnapshot> = Result.success(snapshot(account.localAccountId))
+        ): Result<ValidatedSessionImport> = Result.success(
+            ValidatedSessionImport(snapshot(account.localAccountId), envelope(account)),
+        )
 
         override suspend fun importFromCookie(
             cookieJson: String,
             account: ProviderAccount,
-        ) = Result.failure<QuotaSnapshot>(UnsupportedOperationException())
+        ) = Result.failure<ValidatedSessionImport>(UnsupportedOperationException())
 
         override suspend fun importFromOAuthPkce(
             code: String,
             verifier: String,
             redirectUri: String,
             account: ProviderAccount,
-        ) = Result.failure<QuotaSnapshot>(UnsupportedOperationException())
+        ) = Result.failure<ValidatedSessionImport>(UnsupportedOperationException())
     }
 
     // --- "first account becomes current" ----------------------------------------------------
@@ -154,6 +159,7 @@ class SessionLoginUseCaseTest {
             accountDao = database.providerAccountDao(),
             snapshotDao = database.quotaSnapshotDao(),
             currentAccountStore = store,
+            stateGuard = VersionedStateGuard(),
             clock = fixedClock,
         )
         try {
@@ -162,6 +168,18 @@ class SessionLoginUseCaseTest {
             database.close()
         }
     }
+
+    private fun envelope(account: ProviderAccount): ProviderSessionEnvelope =
+        ProviderSessionEnvelope(
+            providerId = providerId.value,
+            localAccountId = account.localAccountId.value,
+            providerAccountId = account.providerAccountId?.value,
+            schemaVersion = 1,
+            payloadCiphertext = byteArrayOf(1),
+            payloadNonce = byteArrayOf(2),
+            createdAt = "fixture",
+            updatedAt = "fixture",
+        )
 
     private fun snapshot(localAccountId: LocalAccountId): QuotaSnapshot =
         QuotaSnapshot(

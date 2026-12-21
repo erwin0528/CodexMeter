@@ -138,7 +138,6 @@ fun HomeScreen(
     onLoginClick: () -> Unit = {},
     onAccountSelected: (ProviderId, LocalAccountId) -> Unit = { _, _ -> },
 ) {
-    // Pull-to-refresh refreshes only the selected (default) account — the Account screen refreshes all.
     val pullState = rememberPullToRefreshState()
     PullToRefreshBox(
         isRefreshing = uiState.isRefreshing,
@@ -319,8 +318,6 @@ private fun HomeRefreshIconButton(
         Icon(
             painter = painterResource(R.drawable.ic_action_refresh),
             contentDescription = stringResource(R.string.home_refresh),
-            // Manual refresh is the primary header action; accent stays visible on both light and
-            // dark backgrounds (the default content color could fall back to near-invisible in dark).
             tint = CodexMeterTheme.colors.accent,
             modifier = Modifier.graphicsLayer {
                 rotationZ = if (isRefreshing) rotation else 0f

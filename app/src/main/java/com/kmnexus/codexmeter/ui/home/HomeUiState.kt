@@ -47,7 +47,6 @@ data class HomeAccountUi(
     @param:DrawableRes val providerIconResId: Int? = null,
 )
 
-/** One entry in the Home account selector (every local account, any provider). */
 data class HomeAccountChoiceUi(
     val localAccountId: com.kmnexus.codexmeter.domain.model.LocalAccountId,
     val providerId: com.kmnexus.codexmeter.domain.model.ProviderId,
@@ -97,7 +96,6 @@ data class HomeQuotaCardUi(
     /** 週額度已經用光：這張短額度卡實際能用的是 0，恢復時間改看週重置。 */
     val cappedByWeekly: Boolean = false,
 ) {
-    /** Remaining percent for PercentQuotaCard rendering (100 - usedPercent). */
     val percent: Int? get() = usedPercent?.let { 100 - it.coerceIn(0, 100) }
 }
 
@@ -142,7 +140,6 @@ data class HomeUiState(
     @get:StringRes val statusDescriptionResId: Int,
     @get:StringRes val errorMessageResId: Int?,
     val account: HomeAccountUi?,
-    /** Every selectable account for the top selector; hidden when it has fewer than two entries. */
     val accountChoices: List<HomeAccountChoiceUi> = emptyList(),
     val quotaCards: List<HomeQuotaCardUi> = emptyList(),
     val trend: HomeTrendUi,
@@ -153,10 +150,8 @@ data class HomeUiState(
     val isRefreshing: Boolean,
     val manualRefreshSuccessCount: Int = 0,
 ) {
-    /** Backward-compat computed property for the five-hour window card. */
     val fiveHourCard: HomeQuotaCardUi? get() = quotaCards.firstOrNull { it.windowId == "five_hour" }
 
-    /** Backward-compat computed property for the weekly window card. */
     val weeklyCard: HomeQuotaCardUi? get() = quotaCards.firstOrNull { it.windowId == "weekly" }
 
     companion object {

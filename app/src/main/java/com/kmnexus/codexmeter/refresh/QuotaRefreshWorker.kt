@@ -105,8 +105,6 @@ class MultiAccountRefreshRunner(
     }
 
     companion object {
-        // Refresh up to 4 accounts at once (bounded concurrency) so a multi-provider setup completes
-        // a periodic cycle quickly without hammering every provider endpoint simultaneously.
         const val DEFAULT_PARALLELISM = 4
 
         // 5 秒對使用者無感，但足以讓同家帳號的請求看起來不像同時發出的腳本。

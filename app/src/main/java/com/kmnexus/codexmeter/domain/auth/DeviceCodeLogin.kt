@@ -66,11 +66,19 @@ sealed interface DeviceCodeLoginResult {
 interface DeviceCodeLoginController {
     suspend fun startLogin(): DeviceCodeLoginResult
 
-    /** Re-authenticates an existing Codex account, flagging a mismatch if a different account signs in. */
     suspend fun startRelogin(expectedProviderAccountId: String): DeviceCodeLoginResult =
         DeviceCodeLoginResult.Failed(null, "error_login_not_wired")
 
-    /** After an account-mismatch decision, imports the signed-in account as a new account. */
+    suspend fun startRelogin(
+        expectedProviderAccountId: String,
+        expectedLocalAccountId: String?,
+    ): DeviceCodeLoginResult =
+        if (expectedLocalAccountId == null) {
+            startRelogin(expectedProviderAccountId)
+        } else {
+            startRelogin(expectedProviderAccountId)
+        }
+
     suspend fun confirmAddAccountFromMismatch(): DeviceCodeLoginResult =
         DeviceCodeLoginResult.Failed(null, "error_login_not_wired")
 

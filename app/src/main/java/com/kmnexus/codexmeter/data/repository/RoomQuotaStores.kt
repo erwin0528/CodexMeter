@@ -1,6 +1,7 @@
 package com.kmnexus.codexmeter.data.repository
 
 import androidx.room.withTransaction
+import com.kmnexus.codexmeter.core.concurrency.VersionedStateGuard
 import com.kmnexus.codexmeter.data.local.dao.ProviderAccountDao
 import com.kmnexus.codexmeter.data.local.dao.QuotaSnapshotDao
 import com.kmnexus.codexmeter.data.local.dao.RefreshAttemptDao
@@ -70,6 +71,12 @@ class RoomRefreshAttemptStore(
 class RoomRefreshAccountStatusStore(
     private val providerAccountDao: ProviderAccountDao,
 ) : RefreshAccountStatusStore {
+    override suspend fun existsAndNotDeleted(account: ProviderAccount): Boolean {
+        val row = providerAccountDao.getById(account.localAccountId.value) ?: return false
+        return row.providerId == account.providerId.value &&
+            row.status.lowercase() != AccountStatus.Deleted.storageName()
+    }
+
     override suspend fun markNeedsReauth(account: ProviderAccount, updatedAt: Instant) {
         providerAccountDao.updateStatus(
             providerId = account.providerId.value,
@@ -93,72 +100,282 @@ class RoomCodexSessionImportPersistence(
     private val database: CodexMeterDatabase,
     private val sessionStore: SecureSessionStore,
     private val currentAccountStore: CurrentAccountStore,
+    private val stateGuard: VersionedStateGuard,
     private val beforeRoomCommit: suspend () -> Unit = {},
+    private val notificationTargetBoundary: com.kmnexus.codexmeter.notification.NotificationTargetBoundary =
+        com.kmnexus.codexmeter.notification.NotificationTargetBoundary(),
 ) : CodexSessionImporter.ImportPersistence {
     override suspend fun save(
         account: ProviderAccount,
         sessionEnvelope: ProviderSessionEnvelope,
         snapshot: QuotaSnapshot,
+        allowNewRow: Boolean,
+        expectedLocalAccountId: LocalAccountId?,
     ): CodexSessionImporter.CommittedImport {
-        val committedAccount = committedAccountFor(account)
-        val committedEnvelope = sessionEnvelope.copy(
+        stateGuard.beginEdit()
+        try {
+            return saveGuarded(
+                account = account,
+                sessionEnvelope = sessionEnvelope,
+                snapshot = snapshot,
+                allowNewRow = allowNewRow,
+                expectedLocalAccountId = expectedLocalAccountId,
+            )
+        } finally {
+            stateGuard.endEdit()
+        }
+    }
+
+    private suspend fun saveGuarded(
+        account: ProviderAccount,
+        sessionEnvelope: ProviderSessionEnvelope,
+        snapshot: QuotaSnapshot,
+        allowNewRow: Boolean,
+        expectedLocalAccountId: LocalAccountId?,
+    ): CodexSessionImporter.CommittedImport {
+        val preMatch = findProviderAccount(account)
+        val staged = stageEnvelope(account, sessionEnvelope, preMatch)
+        val state = GuardedCommitState(consumedStagingKey = staged.stagingKey)
+        return try {
+            val request = GuardedCommitRequest(
+                account = account,
+                snapshot = snapshot,
+                allowNewRow = allowNewRow,
+                expectedLocalAccountId = expectedLocalAccountId,
+            )
+            notificationTargetBoundary.serialize {
+                commitInsideBoundary(
+                    request = request,
+                    preMatch = preMatch,
+                    staged = staged,
+                    state = state,
+                )
+            }
+        } catch (throwable: Throwable) {
+            cleanupOuterFailure(staged = staged, state = state)
+            throw throwable
+        }
+    }
+
+    private suspend fun findProviderAccount(account: ProviderAccount) =
+        account.providerAccountId?.let {
+            database.providerAccountDao().getByProviderAccountId(
+                providerId = account.providerId.value,
+                providerAccountId = it.value,
+            )
+        }
+
+    private suspend fun stageEnvelope(
+        account: ProviderAccount,
+        sessionEnvelope: ProviderSessionEnvelope,
+        preMatch: com.kmnexus.codexmeter.data.local.entity.ProviderAccountEntity?,
+    ): StagedImport {
+        val stagedAccount = canonicalAccount(account, preMatch?.toDomain())
+        val stagedEnvelope = sessionEnvelope.copy(
+            localAccountId = stagedAccount.localAccountId.value,
+            providerAccountId = stagedAccount.providerAccountId?.value,
+        )
+        val stagingKey = "staged-${java.util.UUID.randomUUID()}"
+        val stagingEnvelope = stagedEnvelope.copy(localAccountId = stagingKey)
+        try {
+            sessionStore.save(stagingEnvelope)
+        } catch (throwable: Throwable) {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
+                runCatching {
+                    sessionStore.delete(
+                        providerId = stagingEnvelope.providerId,
+                        localAccountId = stagingKey,
+                    )
+                }
+            }
+            throw throwable
+        }
+        return StagedImport(
+            stagedAccount = stagedAccount,
+            stagedEnvelope = stagedEnvelope,
+            stagingKey = stagingKey,
+            stagingEnvelope = stagingEnvelope,
+        )
+    }
+
+    private suspend fun commitInsideBoundary(
+        request: GuardedCommitRequest,
+        preMatch: com.kmnexus.codexmeter.data.local.entity.ProviderAccountEntity?,
+        staged: StagedImport,
+        state: GuardedCommitState,
+    ): CodexSessionImporter.CommittedImport {
+        val account = request.account
+        val nowMatch = findProviderAccount(account)
+            ?.takeIf { !it.status.equals(AccountStatus.Deleted.name, ignoreCase = true) }
+        if (shouldDiscardCommit(preMatch, nowMatch, request.allowNewRow, request.expectedLocalAccountId)) {
+            runCatching {
+                sessionStore.delete(
+                    providerId = staged.stagingEnvelope.providerId,
+                    localAccountId = staged.stagingKey,
+                )
+            }
+            state.consumedStagingKey = null
+            error(
+                "Import discarded: account ${staged.stagedAccount.localAccountId.value} " +
+                    "was deleted while the credential was being validated",
+            )
+        }
+
+        val committedAccount = canonicalAccount(account, nowMatch?.toDomain())
+        val committedEnvelope = staged.stagedEnvelope.copy(
             localAccountId = committedAccount.localAccountId.value,
             providerAccountId = committedAccount.providerAccountId?.value,
         )
-        val committedSnapshot = snapshot.copyForAccount(committedAccount)
         val committed = CodexSessionImporter.CommittedImport(
             account = committedAccount,
             sessionEnvelope = committedEnvelope,
-            snapshot = committedSnapshot,
-        )
-        val previousSelection = currentAccountStore.currentAccountSelection()
-        val previousEnvelope = sessionStore.load(
-            providerId = committed.sessionEnvelope.providerId,
-            localAccountId = committed.sessionEnvelope.localAccountId,
+            snapshot = request.snapshot.copyForAccount(committedAccount),
         )
 
+        runCatching {
+            sessionStore.delete(
+                providerId = staged.stagingEnvelope.providerId,
+                localAccountId = staged.stagingKey,
+            )
+        }
+        state.consumedStagingKey = null
+        val previousEnvelopeAtFinalKey = sessionStore.load(
+            providerId = committedEnvelope.providerId,
+            localAccountId = committedEnvelope.localAccountId,
+        )
+        sessionStore.save(committedEnvelope)
+        state.envelopeFileWritten = true
+        state.committedForCompensation = committed
+        state.previousEnvelopeForCompensation = previousEnvelopeAtFinalKey
+        state.compensationBaselineValid = true
+
+        commitSelectionAndRows(
+            committed = committed,
+            previousEnvelopeAtFinalKey = previousEnvelopeAtFinalKey,
+            state = state,
+        )
+        return committed
+    }
+
+    private fun shouldDiscardCommit(
+        preMatch: com.kmnexus.codexmeter.data.local.entity.ProviderAccountEntity?,
+        nowMatch: com.kmnexus.codexmeter.data.local.entity.ProviderAccountEntity?,
+        allowNewRow: Boolean,
+        expectedLocalAccountId: LocalAccountId?,
+    ): Boolean {
+        val matchLostInFlight = preMatch != null &&
+            (nowMatch == null || nowMatch.localAccountId != preMatch.localAccountId)
+        val generationLost = expectedLocalAccountId != null &&
+            nowMatch?.localAccountId != expectedLocalAccountId.value
+        return generationLost || (!allowNewRow && nowMatch == null) || (allowNewRow && matchLostInFlight)
+    }
+
+    private suspend fun commitSelectionAndRows(
+        committed: CodexSessionImporter.CommittedImport,
+        previousEnvelopeAtFinalKey: ProviderSessionEnvelope?,
+        state: GuardedCommitState,
+    ) {
+        val previousSelection = currentAccountStore.currentAccountSelection()
+        var selectionWritten = false
         try {
-            sessionStore.save(committed.sessionEnvelope)
             currentAccountStore.updateCurrentAccountSelection(
                 CurrentAccountSelection(
                     providerId = committed.account.providerId,
                     localAccountId = committed.account.localAccountId,
                 ),
             )
+            selectionWritten = true
             database.withTransaction {
                 database.providerAccountDao().upsert(committed.account.toEntity())
                 beforeRoomCommit()
                 database.quotaSnapshotDao().insert(committed.snapshot.toEntity())
             }
         } catch (throwable: Throwable) {
-            runCatching {
-                currentAccountStore.updateCurrentAccountSelection(previousSelection)
-            }
-            runCatching {
-                if (previousEnvelope == null) {
-                    sessionStore.delete(
-                        providerId = committed.sessionEnvelope.providerId,
-                        localAccountId = committed.sessionEnvelope.localAccountId,
-                    )
-                } else {
-                    sessionStore.save(previousEnvelope)
+            if (selectionWritten) {
+                runCatching {
+                    currentAccountStore.updateCurrentAccountSelection(previousSelection)
                 }
             }
+            compensateOwnedEnvelopeWrite(
+                committedEnvelope = committed.sessionEnvelope,
+                previousEnvelopeAtFinalKey = previousEnvelopeAtFinalKey,
+            )
+            state.envelopeFileWritten = false
             throw throwable
         }
-
-        return committed
     }
 
-    private suspend fun committedAccountFor(account: ProviderAccount): ProviderAccount {
-        val existingAccount = account.providerAccountId?.let {
-            database.providerAccountDao().getByProviderAccountId(
-                providerId = account.providerId.value,
-                providerAccountId = it.value,
-            )
-        }?.toDomain()
+    private suspend fun cleanupOuterFailure(
+        staged: StagedImport,
+        state: GuardedCommitState,
+    ) {
+        kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
+            state.consumedStagingKey?.let { key ->
+                runCatching {
+                    sessionStore.delete(
+                        providerId = staged.stagingEnvelope.providerId,
+                        localAccountId = key,
+                    )
+                }
+            }
+            if (state.envelopeFileWritten && state.compensationBaselineValid) {
+                compensateOwnedEnvelopeWrite(
+                    committedEnvelope = state.committedForCompensation!!.sessionEnvelope,
+                    previousEnvelopeAtFinalKey = state.previousEnvelopeForCompensation,
+                )
+            }
+        }
+    }
 
-        return if (existingAccount == null) {
+    private class GuardedCommitRequest(
+        val account: ProviderAccount,
+        val snapshot: QuotaSnapshot,
+        val allowNewRow: Boolean,
+        val expectedLocalAccountId: LocalAccountId?,
+    )
+
+    private class StagedImport(
+        val stagedAccount: ProviderAccount,
+        val stagedEnvelope: ProviderSessionEnvelope,
+        val stagingKey: String,
+        val stagingEnvelope: ProviderSessionEnvelope,
+    )
+
+    private class GuardedCommitState(
+        var envelopeFileWritten: Boolean = false,
+        var consumedStagingKey: String?,
+        var committedForCompensation: CodexSessionImporter.CommittedImport? = null,
+        var previousEnvelopeForCompensation: ProviderSessionEnvelope? = null,
+        var compensationBaselineValid: Boolean = false,
+    )
+
+    private suspend fun compensateOwnedEnvelopeWrite(
+        committedEnvelope: ProviderSessionEnvelope,
+        previousEnvelopeAtFinalKey: ProviderSessionEnvelope?,
+    ) {
+        runCatching {
+            val current = sessionStore.load(
+                providerId = committedEnvelope.providerId,
+                localAccountId = committedEnvelope.localAccountId,
+            )
+            if (current != null && envelopeContentEquals(current, committedEnvelope)) {
+                if (previousEnvelopeAtFinalKey == null) {
+                    sessionStore.delete(
+                        providerId = committedEnvelope.providerId,
+                        localAccountId = committedEnvelope.localAccountId,
+                    )
+                } else {
+                    sessionStore.save(previousEnvelopeAtFinalKey)
+                }
+            }
+        }
+    }
+
+    private fun canonicalAccount(
+        account: ProviderAccount,
+        existingAccount: ProviderAccount?,
+    ): ProviderAccount =
+        if (existingAccount == null) {
             account
         } else {
             existingAccount.copy(
@@ -166,8 +383,18 @@ class RoomCodexSessionImportPersistence(
                 updatedAt = account.updatedAt,
             )
         }
-    }
 }
+
+private fun envelopeContentEquals(
+    a: ProviderSessionEnvelope,
+    b: ProviderSessionEnvelope,
+): Boolean =
+    a.providerId == b.providerId &&
+        a.localAccountId == b.localAccountId &&
+        a.providerAccountId == b.providerAccountId &&
+        a.schemaVersion == b.schemaVersion &&
+        a.payloadCiphertext.contentEquals(b.payloadCiphertext) &&
+        a.payloadNonce.contentEquals(b.payloadNonce)
 
 fun ProviderAccount.toEntity(): ProviderAccountEntity =
     ProviderAccountEntity(

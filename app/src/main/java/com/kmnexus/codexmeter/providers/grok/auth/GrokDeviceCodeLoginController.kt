@@ -28,6 +28,7 @@ sealed interface GrokDeviceCodeLoginMode {
 
     data class Relogin(
         val expectedProviderAccountId: ProviderAccountId,
+        val expectedLocalAccountId: com.kmnexus.codexmeter.domain.model.LocalAccountId? = null,
     ) : GrokDeviceCodeLoginMode
 }
 
@@ -107,16 +108,6 @@ sealed interface GrokDeviceCodeLoginState {
     ) : GrokDeviceCodeLoginState
 }
 
-/**
- * Device-code login state machine for Grok, mirroring CodexDeviceCodeLoginUseCase's caller-driven
- * shape. Grok is simpler: the RFC 8628 polling loop inside [DeviceCodeClient.awaitAuthorization]
- * suspends until a terminal result, so [pollLatest] performs no separate authorization-code token
- * exchange and jumps straight from the polled token to billing validation and the two-phase import.
- *
- * Cancellation of the polling loop is structural: the caller (e.g. DeviceCodeLoginViewModel) cancels
- * the coroutine running [pollLatest], which propagates into awaitAuthorization; [cancelLatest]
- * itself only discards the attempt so late results cannot overwrite the cancelled state.
- */
 class GrokDeviceCodeLoginController(
     private val discoveryClient: DiscoveryClient,
     private val deviceCodeClient: DeviceCodeClient,
@@ -140,11 +131,18 @@ class GrokDeviceCodeLoginController(
             GrokDeviceCodeLoginMode.Relogin(ProviderAccountId(expectedProviderAccountId)),
         ).toDeviceCodeLoginResult(onSaved)
 
-    /**
-     * Resolves an [GrokDeviceCodeLoginState.AccountMismatchDecision] by importing the held token as
-     * a new account: the importer reconciles by the JWT `sub`, so this connects the account the
-     * user actually signed into rather than the re-login target.
-     */
+    override suspend fun startRelogin(
+        expectedProviderAccountId: String,
+        expectedLocalAccountId: String?,
+    ): DeviceCodeLoginResult =
+        start(
+            GrokDeviceCodeLoginMode.Relogin(
+                expectedProviderAccountId = ProviderAccountId(expectedProviderAccountId),
+                expectedLocalAccountId = expectedLocalAccountId
+                    ?.let { com.kmnexus.codexmeter.domain.model.LocalAccountId(it) },
+            ),
+        ).toDeviceCodeLoginResult(onSaved)
+
     override suspend fun confirmAddAccountFromMismatch(): DeviceCodeLoginResult {
         val pending = stateMutex.withLock {
             activeAttempt as? ActiveAttempt.MismatchPending
@@ -154,6 +152,7 @@ class GrokDeviceCodeLoginController(
             oauthToken = pending.oauthToken,
             identity = pending.identity,
             tokenEndpoint = pending.tokenEndpoint,
+            mode = GrokDeviceCodeLoginMode.AddAccount,
         ).toDeviceCodeLoginResult(onSaved)
     }
 
@@ -215,9 +214,6 @@ class GrokDeviceCodeLoginController(
                     }
                     val mismatchState = accountMismatchState(awaiting, identity)
                     if (mismatchState != null) {
-                        // Re-login landed on a different Grok account. Hold the authorized token so
-                        // the user can confirm adding it as a NEW account (or cancel); nothing is
-                        // imported until then.
                         currentState = mismatchState
                         activeAttempt = ActiveAttempt.MismatchPending(
                             attemptId = awaiting.attemptId,
@@ -242,6 +238,7 @@ class GrokDeviceCodeLoginController(
                     oauthToken = oauthToken,
                     identity = identity,
                     tokenEndpoint = awaiting.tokenEndpoint,
+                    mode = awaiting.mode,
                 )
             }.toDeviceCodeLoginResult(onSaved)
         } finally {
@@ -262,6 +259,7 @@ class GrokDeviceCodeLoginController(
             oauthToken = ready.oauthToken,
             identity = ready.identity,
             tokenEndpoint = ready.tokenEndpoint,
+            mode = ready.mode,
         ).toDeviceCodeLoginResult(onSaved)
     }
 
@@ -307,7 +305,6 @@ class GrokDeviceCodeLoginController(
                     safeMessageKey = result.error.safeMessageKey,
                 )
             }
-            // A device-code request cannot legitimately be denied or expired; treat defensively.
             GrokDeviceCodeClient.Result.Denied -> {
                 return setFailedIfLatest(
                     attemptId = attemptId,
@@ -365,36 +362,71 @@ class GrokDeviceCodeLoginController(
         oauthToken: GrokOAuthToken,
         identity: GrokLoginIdentity,
         tokenEndpoint: String,
+        mode: GrokDeviceCodeLoginMode,
     ): GrokDeviceCodeLoginState {
-        stateMutex.withLock {
-            if (!isLatestLocked(attemptId)) {
-                return currentState
+        val isLatest = stateMutex.withLock {
+            if (isLatestLocked(attemptId)) {
+                currentState = GrokDeviceCodeLoginState.ValidatingUsage(attemptId)
+                true
+            } else {
+                false
             }
-            currentState = GrokDeviceCodeLoginState.ValidatingUsage(attemptId)
+        }
+        if (!isLatest) {
+            return stateMutex.withLock { currentState }
         }
 
-        val prepared = try {
-            sessionImporter.prepareDeviceCodeSession(
-                oauthToken = oauthToken,
-                identity = identity,
-                tokenEndpoint = tokenEndpoint,
+        val prepared = prepareDeviceCodeSessionOrFail(
+            attemptId = attemptId,
+            oauthToken = oauthToken,
+            identity = identity,
+            tokenEndpoint = tokenEndpoint,
+        )
+        return if (prepared == null) {
+            stateMutex.withLock { currentState }
+        } else {
+            commitPreparedAndUpdateState(
+                attemptId = attemptId,
+                prepared = prepared,
+                mode = mode,
             )
-        } catch (exception: CancellationException) {
-            throw exception
-        } catch (_: Exception) {
-            return stateMutex.withLock {
-                if (isLatestLocked(attemptId)) {
-                    currentState = GrokDeviceCodeLoginState.ValidationFailed(attemptId, "error_network")
-                }
-                currentState
+        }
+    }
+
+    private suspend fun prepareDeviceCodeSessionOrFail(
+        attemptId: GrokDeviceCodeLoginAttemptId,
+        oauthToken: GrokOAuthToken,
+        identity: GrokLoginIdentity,
+        tokenEndpoint: String,
+    ) = try {
+        sessionImporter.prepareDeviceCodeSession(
+            oauthToken = oauthToken,
+            identity = identity,
+            tokenEndpoint = tokenEndpoint,
+        )
+    } catch (exception: CancellationException) {
+        throw exception
+    } catch (_: Exception) {
+        stateMutex.withLock {
+            if (isLatestLocked(attemptId)) {
+                currentState = GrokDeviceCodeLoginState.ValidationFailed(attemptId, "error_network")
             }
         }
+        null
+    }
 
-        // Commit runs the billing validation network call, so it stays OUTSIDE the state lock —
-        // holding the lock across it would block cancelLatest until the call finishes and let a
-        // late cancel land as Saved instead of Cancelled. Only the resulting state write is locked.
+    private suspend fun commitPreparedAndUpdateState(
+        attemptId: GrokDeviceCodeLoginAttemptId,
+        prepared: GrokSessionImporter.PreparedImport,
+        mode: GrokDeviceCodeLoginMode,
+    ): GrokDeviceCodeLoginState {
+        val allowNewRow = mode !is GrokDeviceCodeLoginMode.Relogin
+        val expectedLocalAccountId = (mode as? GrokDeviceCodeLoginMode.Relogin)?.expectedLocalAccountId
         val commitResult = try {
-            sessionImporter.commitPreparedDeviceCodeSession(prepared)
+            sessionImporter.commitPreparedDeviceCodeSession(
+                prepared.copy(expectedLocalAccountId = expectedLocalAccountId),
+                allowNewRow,
+            )
         } catch (exception: CancellationException) {
             throw exception
         } catch (_: Exception) {
@@ -486,7 +518,6 @@ class GrokDeviceCodeLoginController(
             val tokenEndpoint: String,
         ) : ActiveAttempt
 
-        /** A re-login whose account differs from the target, awaiting the user's add-or-cancel choice. */
         data class MismatchPending(
             override val attemptId: GrokDeviceCodeLoginAttemptId,
             override val mode: GrokDeviceCodeLoginMode,
@@ -520,6 +551,7 @@ class GrokDeviceCodeLoginController(
 
         suspend fun commitPreparedDeviceCodeSession(
             preparedImport: GrokSessionImporter.PreparedImport,
+            allowNewRow: Boolean,
         ): GrokSessionImporter.Result
     }
 
@@ -529,7 +561,6 @@ class GrokDeviceCodeLoginController(
     }
 }
 
-/** Identity comes from the id_token JWT claims with the access_token as fallback. */
 private fun identityFor(oauthToken: GrokOAuthToken): GrokLoginIdentity =
     GrokLoginIdentity(
         accountId = GrokJwtClaims.sub(oauthToken.idToken) ?: GrokJwtClaims.sub(oauthToken.accessToken),
