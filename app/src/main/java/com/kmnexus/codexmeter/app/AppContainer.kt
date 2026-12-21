@@ -46,6 +46,7 @@ import com.kmnexus.codexmeter.domain.auth.SessionLoginUseCase
 import com.kmnexus.codexmeter.domain.auth.DeviceCodeLoginController
 import com.kmnexus.codexmeter.domain.auth.DeviceCodeLoginDiagnosticsReader
 import com.kmnexus.codexmeter.domain.auth.DeviceCodeLoginNotifier
+import com.kmnexus.codexmeter.domain.model.AccountStatus
 import com.kmnexus.codexmeter.domain.model.LocalAccountId
 import com.kmnexus.codexmeter.domain.model.ProviderAccount
 import com.kmnexus.codexmeter.domain.model.ProviderAccountId
@@ -67,6 +68,8 @@ import com.kmnexus.codexmeter.notification.AndroidNotificationSink
 import com.kmnexus.codexmeter.notification.AccountErrorEventReader
 import com.kmnexus.codexmeter.notification.AccountErrorPolicy
 import com.kmnexus.codexmeter.notification.CurrentQuotaNotificationPublisher
+import com.kmnexus.codexmeter.notification.NotificationAccountTargetResolver
+import com.kmnexus.codexmeter.notification.NotificationTargetBoundary
 import com.kmnexus.codexmeter.notification.NotificationPreferenceAlertThresholdsReader
 import com.kmnexus.codexmeter.notification.NotificationPreferenceQuotaAlertWindowReader
 import com.kmnexus.codexmeter.providers.SessionImportRouter
@@ -184,7 +187,6 @@ class AppContainer private constructor(
     val homeCurrentQuotaStateLoader: HomeCurrentQuotaStateLoader,
     val homeRefreshUseCase: HomeRefreshUseCase,
     val deviceCodeLoginController: DeviceCodeLoginController,
-    /** Per-provider device-code login controllers; the legacy single property is the codex entry. */
     val deviceCodeLoginControllers: Map<ProviderId, DeviceCodeLoginController>,
     val deviceCodeLoginNotifiers: Map<ProviderId, DeviceCodeLoginNotifier>,
     val deviceCodeLoginNotifier: DeviceCodeLoginNotifier,
@@ -216,13 +218,12 @@ class AppContainer private constructor(
      */
     val republishCurrentState: suspend () -> Unit = {},
 ) {
+    internal var debugFixtureBridge: DebugFixtureBridge? = null
+        private set
+
     suspend fun activeQuotaRefreshAccounts(): List<ProviderAccount> =
         currentAccountStore.activeAccounts()
 
-    /**
-     * Pull-to-refresh on the Account screen: refresh every manually-refreshable account in parallel,
-     * including NeedsReauth ones, so a transient failure can be retried and self-heal on success.
-     */
     val accountRefreshAllUseCase: AccountRefreshAllUseCase
         get() = AccountRefreshAllUseCase {
             MultiAccountRefreshRunner(
@@ -248,7 +249,6 @@ class AppContainer private constructor(
             val appearancePreferences = AppearancePreferences.create(
                 file = appContext.preferencesDataStoreFile(APPEARANCE_PREFERENCES_FILE_NAME),
             )
-            // Preheat the first value synchronously so the first frame uses the correct theme.
             val initialThemeMode = runBlocking {
                 appearancePreferences.themeMode.first()
             }
@@ -288,6 +288,12 @@ class AppContainer private constructor(
                 exchangeRateReader = exchangeRateRepository,
                 clock = clock,
             )
+            val notificationTargetBoundary = NotificationTargetBoundary()
+            val notificationTargetResolver = NotificationAccountTargetResolver(
+                notificationPreferenceReader = notificationPreferences,
+                providerAccountDao = database.providerAccountDao(),
+                currentAccountReader = currentAccountPreferences,
+            )
             val currentQuotaStateRepository = CurrentQuotaStateRepository(
                 currentAccountReader = currentAccountPreferences,
                 providerAccountDao = database.providerAccountDao(),
@@ -299,6 +305,7 @@ class AppContainer private constructor(
                 clock = clock,
                 currencyPreferenceReader = currencyPreferences,
                 exchangeRateReader = exchangeRateRepository,
+                notificationTargetResolver = notificationTargetResolver,
             )
             val accountErrorPolicy = AccountErrorPolicy()
 
@@ -368,10 +375,7 @@ class AppContainer private constructor(
             val claudeUsageClient = ClaudeUsageClient(httpClient)
             val claudeTokenClient = OAuthTokenClient(
                 httpClient = httpClient,
-                // Mirrors Hermes' proven exchange: claude.ai + JSON body + state + UA. The host is
-                // claude.ai (not console.anthropic.com, whose /v1/oauth/token now 404s); the
-                // console.anthropic.com/oauth/code/callback redirect_uri is just the registered
-                // client identifier echoed back in the exchange, not a host we call.
+                // Anthropic OAuth: console.anthropic.com/v1/oauth/token 404s; exchange via claude.ai (ADR-0004).
                 tokenEndpoint = "https://claude.ai/v1/oauth/token",
                 clientId = "9d1c250a-e61b-44d9-88ed-5944d1962f5e",
                 diagnosticsPrefix = "claude_oauth",
@@ -402,9 +406,7 @@ class AppContainer private constructor(
             )
             val grokSessionCipher = AesGcmGrokSessionCipher(payloadCipher)
             val grokBillingClient = GrokBillingClient(httpClient)
-            // xAI rotates the refresh token on every grant: the refresher must keep its default
-            // ProviderHttpClient.noRetry() client — a retrying shared client would silently burn
-            // the retired refresh token when a refresh response is lost in transport.
+            // xAI rotates refresh tokens per grant; keep default ProviderHttpClient.noRetry() (ADR-0004).
             val grokTokenRefresher = GrokTokenRefresher()
             val grokRefreshProvider = GrokRefreshProvider(
                 sessionStore = sessionStore,
@@ -431,25 +433,21 @@ class AppContainer private constructor(
             )
             val deepseekSessionImporter = DeepSeekSessionImporter(
                 balanceClient = deepseekBalanceClient,
-                sessionStore = sessionStore,
                 payloadCipher = payloadCipher,
                 clock = clock,
             )
             val minimaxSessionImporter = MiniMaxSessionImporter(
                 usageClient = minimaxUsageClient,
-                sessionStore = sessionStore,
                 payloadCipher = payloadCipher,
                 clock = clock,
             )
             val zaiSessionImporter = ZaiSessionImporter(
                 client = zaiQuotaClient,
-                sessionStore = sessionStore,
                 payloadCipher = payloadCipher,
                 clock = clock,
             )
             val cursorSessionImporter = CursorSessionImporter(
                 usageClient = cursorUsageClient,
-                sessionStore = sessionStore,
                 payloadCipher = payloadCipher,
                 clock = clock,
             )
@@ -461,33 +459,28 @@ class AppContainer private constructor(
             )
             val kimiSessionImporter = KimiSessionImporter(
                 client = kimiQuotaClient,
-                sessionStore = sessionStore,
                 payloadCipher = payloadCipher,
                 clock = clock,
             )
             val kimiCodeSessionImporter = KimiCodeSessionImporter(
                 usageClient = kimiCodeUsageClient,
-                sessionStore = sessionStore,
                 payloadCipher = payloadCipher,
                 clock = clock,
             )
             val zaiBalanceSessionImporter = ZaiBalanceSessionImporter(
                 client = zaiBalanceClient,
-                sessionStore = sessionStore,
                 payloadCipher = payloadCipher,
                 clock = clock,
             )
             val claudeSessionImporter = ClaudeSessionImporter(
                 tokenClient = claudeTokenClient,
                 client = claudeUsageClient,
-                sessionStore = sessionStore,
                 payloadCipher = payloadCipher,
                 clock = clock,
             )
             val antigravitySessionImporter = AntigravitySessionImporter(
                 tokenClient = antigravityTokenClient,
                 client = antigravityQuotaClient,
-                sessionStore = sessionStore,
                 payloadCipher = payloadCipher,
                 clock = clock,
             )
@@ -579,6 +572,8 @@ class AppContainer private constructor(
                                 notificationPreferenceReader = notificationPreferences,
                             ),
                             statusNotificationStateLoader = currentQuotaStateRepository,
+                            notificationTargetResolver = notificationTargetResolver,
+                            notificationTargetBoundary = notificationTargetBoundary,
                             accountErrorEventReader = AccountErrorEventReader { state ->
                                 val account = state.account
                                 val consecutiveFailureCount = if (account == null) {
@@ -612,14 +607,14 @@ class AppContainer private constructor(
                     currentAccountStore = currentAccountPreferences,
                     deletedAccountStateCleaner = widgetDeletedAccountStateCleaner,
                     notificationPreferenceStore = notificationPreferences,
-                    // Shared across coordinator/mutation/deletion/republisher: one generation
-                    // timeline for every async write-back defense decision.
                     stateGuard = sharedStateGuard,
+                    notificationTargetBoundary = notificationTargetBoundary,
                 ),
                 retentionCleanupRepository = RetentionCleanupRepository(database),
                 quotaHistoryClearRepository = QuotaHistoryClearRepository(
                     database = database,
                     currentAccountReader = currentAccountPreferences,
+                    stateGuard = sharedStateGuard,
                 ),
                 currentQuotaStateFactory = currentQuotaStateFactory,
                 widgetQuotaStateRepository = widgetQuotaStateRepository,
@@ -682,6 +677,7 @@ class AppContainer private constructor(
             updatePreferences: UpdatePreferenceStore,
             appUpdateNotifier: AppUpdateNotifier,
         ): AppContainer {
+            val notificationTargetBoundary = accountDeletionRepository.notificationTargetBoundary
             val sessionImporter = CodexSessionImporter(
                 usageClient = CodexSessionImporter.UsageClient(usageClient::fetchUsage),
                 mapper = CodexUsageMapper(),
@@ -689,6 +685,8 @@ class AppContainer private constructor(
                     database = database,
                     sessionStore = sessionStore,
                     currentAccountStore = currentAccountPreferences,
+                    stateGuard = sharedStateGuard,
+                    notificationTargetBoundary = notificationTargetBoundary,
                 ),
                 sessionEnvelopeFactory = CodexSessionEnvelopeFactory(sessionCipher),
                 localAccountIdProvider = CodexSessionImporter.LocalAccountIdProvider {
@@ -697,17 +695,29 @@ class AppContainer private constructor(
                 defaultDisplayName = defaultAccountDisplayName,
                 clock = clock,
             )
-            // Grok mirrors Codex's two-phase device-code import; persistence reuses the same
-            // Room reconcile-and-rollback path (reconciliation is by provider account id).
             val grokSessionImportPersistence = RoomCodexSessionImportPersistence(
                 database = database,
                 sessionStore = sessionStore,
                 currentAccountStore = currentAccountPreferences,
+                stateGuard = sharedStateGuard,
+                notificationTargetBoundary = notificationTargetBoundary,
             )
             val grokSessionImporter = GrokSessionImporter(
                 billingClient = GrokSessionImporter.BillingClient(grokBillingClient::fetchBilling),
-                importPersistence = GrokSessionImporter.ImportPersistence { account, envelope, snapshot ->
-                    val committed = grokSessionImportPersistence.save(account, envelope, snapshot)
+                importPersistence = GrokSessionImporter.ImportPersistence {
+                        account,
+                        envelope,
+                        snapshot,
+                        allowNewRow,
+                        expectedLocalAccountId,
+                    ->
+                    val committed = grokSessionImportPersistence.save(
+                        account,
+                        envelope,
+                        snapshot,
+                        allowNewRow,
+                        expectedLocalAccountId,
+                    )
                     GrokSessionImporter.CommittedImport(
                         account = committed.account,
                         sessionEnvelope = committed.sessionEnvelope,
@@ -743,7 +753,10 @@ class AppContainer private constructor(
                 accountDao = database.providerAccountDao(),
                 snapshotDao = database.quotaSnapshotDao(),
                 currentAccountStore = currentAccountPreferences,
+                stateGuard = sharedStateGuard,
                 clock = clock,
+                notificationTargetBoundary = notificationTargetBoundary,
+                secureSessionStore = sessionStore,
             )
             val codexDeviceCodeClient = CodexDeviceCodeClient(httpClient)
             val codexDeviceCodeLoginUseCase = CodexDeviceCodeLoginUseCase(
@@ -765,8 +778,9 @@ class AppContainer private constructor(
 
                     override suspend fun commitPreparedDeviceCodeSession(
                         preparedImport: CodexSessionImporter.PreparedImport,
+                        allowNewRow: Boolean,
                     ): CodexSessionImporter.Result =
-                        sessionImporter.commitPreparedDeviceCodeSession(preparedImport)
+                        sessionImporter.commitPreparedDeviceCodeSession(preparedImport, allowNewRow)
                 },
                 attemptIdProvider = {
                     DeviceCodeLoginAttemptId("device-${UUID.randomUUID()}")
@@ -798,28 +812,37 @@ class AppContainer private constructor(
 
                     override suspend fun commitPreparedDeviceCodeSession(
                         preparedImport: GrokSessionImporter.PreparedImport,
+                        allowNewRow: Boolean,
                     ): GrokSessionImporter.Result =
-                        grokSessionImporter.commitPreparedDeviceCodeSession(preparedImport)
+                        grokSessionImporter.commitPreparedDeviceCodeSession(preparedImport, allowNewRow)
                 },
                 attemptIdProvider = {
                     GrokDeviceCodeLoginAttemptId("device-${UUID.randomUUID()}")
                 },
                 clock = clock,
                 onSaved = { saved ->
-                    currentQuotaStatePublisher.publish(
-                        currentQuotaStateFactory.create(
-                            account = saved.account,
-                            latestSnapshot = saved.snapshot,
-                            latestAttempt = null,
-                            now = clock.instant(),
-                            primaryWindowId = primaryQuotaWindowPreferences.primaryQuotaWindowId(),
-                        ),
-                    )
+                    sharedStateGuard.commitSerialized {
+                        currentQuotaStatePublisher.publish(
+                            currentQuotaStateFactory.create(
+                                account = saved.account,
+                                latestSnapshot = saved.snapshot,
+                                latestAttempt = null,
+                                now = clock.instant(),
+                                primaryWindowId = primaryQuotaWindowPreferences.primaryQuotaWindowId(),
+                            ),
+                        )
+                    }
                 },
             )
             val currentQuotaRefreshAccountStore = CurrentQuotaRefreshAccountStore(
                 currentAccountReader = currentAccountReader,
                 providerAccountDao = database.providerAccountDao(),
+            )
+            val notificationOnlyPublisher = CompositeCurrentQuotaStatePublisher(
+                (currentQuotaStatePublisher as? CompositeCurrentQuotaStatePublisher)
+                    ?.members
+                    ?.filterNot { it is WidgetQuotaStateUpdater }
+                    ?: listOf(currentQuotaStatePublisher),
             )
             val refreshCoordinator = RefreshCoordinator(
                 provider = refreshProvider,
@@ -829,16 +852,23 @@ class AppContainer private constructor(
                 attemptIdProvider = AttemptIdProvider {
                     RefreshAttemptId("periodic-${UUID.randomUUID()}")
                 },
-                currentQuotaStatePublisher = currentQuotaStatePublisher,
+                currentQuotaStatePublisher = notificationOnlyPublisher,
                 primaryQuotaWindowPreferenceReader = primaryQuotaWindowPreferences,
                 clock = clock,
                 stateGuard = sharedStateGuard,
                 selectedAccountReader = SelectedAccountReader {
-                    currentAccountPreferences.currentAccountSelection()?.localAccountId
+                    val pinned = notificationPreferences.notificationPreferences()
+                        .persistentNotificationAccount
+                    val pinnedLive = pinned?.let { sel ->
+                        database.providerAccountDao().getById(sel.localAccountId.value)
+                            ?.takeIf {
+                                it.providerId == sel.providerId.value &&
+                                    !it.status.equals(AccountStatus.Deleted.name, ignoreCase = true)
+                            }
+                    }
+                    pinnedLive?.let { LocalAccountId(it.localAccountId) }
+                        ?: currentAccountPreferences.currentAccountSelection()?.localAccountId
                 },
-                // Same composite fans out per-account effects to the members that opt in
-                // (quota alerts, widget updater); the epoch guard only gates the
-                // current-account presentation write-back above.
                 perAccountEffectsPublisher = currentQuotaStatePublisher as? PerAccountQuotaEffectPublisher
                     ?: PerAccountQuotaEffectPublisher { },
             )
@@ -866,13 +896,13 @@ class AppContainer private constructor(
                     } catch (exception: CancellationException) {
                         throw exception
                     } catch (_: Exception) {
-                        // Account selection is already durable; a later refresh/app open can recover state.
                     }
                 },
                 currentAccountStateRepublisher = currentAccountStateRepublisher,
                 clock = clock,
                 refreshScope = postSelectionRefreshScope,
                 stateGuard = sharedStateGuard,
+                notificationTargetBoundary = notificationTargetBoundary,
             )
             val homeRefreshUseCase = HomeRefreshCoordinatorUseCase(
                 currentAccountStore = currentQuotaRefreshAccountStore,
@@ -893,15 +923,17 @@ class AppContainer private constructor(
             val deviceCodeLoginController = CodexDeviceCodeLoginController(
                 useCase = codexDeviceCodeLoginUseCase,
                 onSaved = { saved ->
-                    currentQuotaStatePublisher.publish(
-                        currentQuotaStateFactory.create(
-                            account = saved.account,
-                            latestSnapshot = saved.snapshot,
-                            latestAttempt = null,
-                            now = clock.instant(),
-                            primaryWindowId = primaryQuotaWindowPreferences.primaryQuotaWindowId(),
-                        ),
-                    )
+                    sharedStateGuard.commitSerialized {
+                        currentQuotaStatePublisher.publish(
+                            currentQuotaStateFactory.create(
+                                account = saved.account,
+                                latestSnapshot = saved.snapshot,
+                                latestAttempt = null,
+                                now = clock.instant(),
+                                primaryWindowId = primaryQuotaWindowPreferences.primaryQuotaWindowId(),
+                            ),
+                        )
+                    }
                 },
             )
             val deviceCodeLoginDiagnosticsReader = deviceCodeLoginController as DeviceCodeLoginDiagnosticsReader
@@ -929,24 +961,16 @@ class AppContainer private constructor(
                     },
                     currentQuotaStateLoader = currentQuotaStateRepository,
                     currentQuotaStatePublisher = currentQuotaStatePublisher,
+                    stateGuard = sharedStateGuard,
                 ),
                 defaultAccountSelectUseCase = accountMutationRepository,
                 accountRenameUseCase = accountMutationRepository,
-                accountQuotaAlertEvaluationRequester = AccountQuotaAlertEvaluationRequester { providerId, localAccountId, windowId ->
-                    // Toggling an alert on an already-low account must notify immediately
-                    // (docs/SPEC.md), so this evaluates through the per-account channel — it is
-                    // the explicit user-triggered evaluation for THIS account, not a stale
-                    // write-back. The current-state publish below keeps the status notification
-                    // in sync and stays on the guarded channel.
-                    val state = currentQuotaStateRepository.loadAccountState(
-                        providerId = providerId,
-                        localAccountId = localAccountId,
-                        primaryWindowId = windowId,
-                    )
-                    (currentQuotaStatePublisher as? PerAccountQuotaEffectPublisher)
-                        ?.publishAccountEffects(state)
-                    currentQuotaStatePublisher.publish(state)
-                },
+                accountQuotaAlertEvaluationRequester = ImmediateAccountQuotaAlertEvaluationRequester(
+                    loadAccountState = currentQuotaStateRepository::loadAccountState,
+                    perAccountEffectsPublisher = notificationOnlyPublisher,
+                    currentQuotaStatePublisher = currentQuotaStatePublisher,
+                    stateGuard = sharedStateGuard,
+                ),
                 homeCurrentQuotaStateLoader = currentQuotaStateRepository,
                 homeRefreshUseCase = homeRefreshUseCase,
                 deviceCodeLoginController = deviceCodeLoginController,
@@ -964,14 +988,16 @@ class AppContainer private constructor(
                     delegate = notificationPreferences,
                     currentQuotaStateLoader = currentQuotaStateRepository,
                     currentQuotaStatePublisher = currentQuotaStatePublisher,
-                    perAccountEffectsPublisher = currentQuotaStatePublisher as? PerAccountQuotaEffectPublisher
-                        ?: PerAccountQuotaEffectPublisher { },
+                    perAccountEffectsPublisher = notificationOnlyPublisher,
+                    stateGuard = sharedStateGuard,
+                    notificationTargetBoundary = notificationTargetBoundary,
                 ),
                 primaryQuotaWindowPreferences = primaryQuotaWindowPreferences,
                 quotaHistoryClearUseCase = RepublishingQuotaHistoryClearUseCase(
                     delegate = quotaHistoryClearRepository,
                     currentQuotaStateLoader = currentQuotaStateRepository,
                     currentQuotaStatePublisher = currentQuotaStatePublisher,
+                    stateGuard = sharedStateGuard,
                 ),
                 homeTrendHistoryLoader = homeTrendHistoryRepository,
                 backgroundRefreshStatusReader = backgroundRefreshStatusRepository,
@@ -1002,7 +1028,22 @@ class AppContainer private constructor(
                 republishCurrentState = {
                     currentQuotaStatePublisher.publish(currentQuotaStateRepository.loadCurrentState())
                 },
-            )
+            ).apply {
+                if (BuildConfig.DEBUG) {
+                    debugFixtureBridge = DebugFixtureBridge(
+                        database = database,
+                        sessionStore = sessionStore,
+                        currentAccountStore = currentAccountPreferences,
+                        clock = clock,
+                        stateGuard = sharedStateGuard,
+                        deletedAccountStateCleaner = WidgetDeletedAccountStateCleaner(appContext),
+                        notificationPreferenceStore = notificationPreferences,
+                        republishCurrentState = {
+                            currentQuotaStatePublisher.publish(currentQuotaStateRepository.loadCurrentState())
+                        },
+                    )
+                }
+            }
         }
 
         private const val PREFERENCES_FILE_NAME = "codexmeter.preferences_pb"
@@ -1047,7 +1088,6 @@ private val CODEX_PROVIDER_ID = ProviderId("codex")
 private val GROK_PROVIDER_ID = ProviderId("grok")
 private const val GROK_SESSION_SCHEMA_VERSION = 1
 
-/** Encrypts/decrypts [GrokSessionPayload] envelopes with the shared Keystore-backed AES-GCM cipher. */
 private class AesGcmGrokSessionCipher(
     private val payloadCipher: PayloadCipher,
 ) : GrokSessionCipher {

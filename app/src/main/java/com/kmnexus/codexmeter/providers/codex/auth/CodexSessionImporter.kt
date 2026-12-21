@@ -25,18 +25,17 @@ class CodexSessionImporter(
     private val defaultDisplayName: String,
     private val clock: Clock,
 ) : SessionImporter {
-    /**
-     * Validates a freshly exchanged OAuth session through the official usage endpoint before
-     * anything is persisted. Device-code login commits only this prepared, sanitized model.
-     */
     suspend fun prepareDeviceCodeSession(payload: CodexSessionPayload): PrepareResult =
         prepareSessionPayload(
             payload = payload,
             source = QuotaSnapshotSource.DeviceCodeLogin,
         )
 
-    suspend fun commitPreparedDeviceCodeSession(preparedImport: PreparedImport): Result =
-        savePreparedImport(preparedImport)
+    suspend fun commitPreparedDeviceCodeSession(
+        preparedImport: PreparedImport,
+        allowNewRow: Boolean = true,
+    ): Result =
+        savePreparedImport(preparedImport, allowNewRow)
 
     private suspend fun prepareSessionPayload(
         payload: CodexSessionPayload,
@@ -122,12 +121,17 @@ class CodexSessionImporter(
             )
         }
 
-    private suspend fun savePreparedImport(preparedImport: PreparedImport): Result =
+    private suspend fun savePreparedImport(
+        preparedImport: PreparedImport,
+        allowNewRow: Boolean,
+    ): Result =
         try {
             val committed = importPersistence.save(
                 account = preparedImport.account,
                 sessionEnvelope = preparedImport.sessionEnvelope,
                 snapshot = preparedImport.snapshot,
+                allowNewRow = allowNewRow,
+                expectedLocalAccountId = preparedImport.expectedLocalAccountId,
             )
 
             Result.Success(
@@ -146,15 +150,12 @@ class CodexSessionImporter(
         }
 
     fun interface ImportPersistence {
-        /**
-         * Saves a validated import atomically and returns the actual committed records.
-         * Implementations that reconcile an existing provider account must canonicalize
-         * every local-account-derived field, including snapshot IDs.
-         */
         suspend fun save(
             account: ProviderAccount,
             sessionEnvelope: ProviderSessionEnvelope,
             snapshot: QuotaSnapshot,
+            allowNewRow: Boolean,
+            expectedLocalAccountId: LocalAccountId?,
         ): CommittedImport
     }
 
@@ -169,6 +170,7 @@ class CodexSessionImporter(
         val displayNameSuggestion: String,
         val sessionEnvelope: ProviderSessionEnvelope,
         val snapshot: QuotaSnapshot,
+        val expectedLocalAccountId: LocalAccountId? = null,
     )
 
     sealed interface PrepareResult {
@@ -226,10 +228,13 @@ class CodexSessionImporter(
         apiKey: String,
         account: ProviderAccount,
         apiBaseUrl: String?,
-    ): kotlin.Result<QuotaSnapshot> =
+    ): kotlin.Result<com.kmnexus.codexmeter.providers.ValidatedSessionImport> =
         kotlin.Result.failure(UnsupportedOperationException("Codex does not support API key auth"))
 
-    override suspend fun importFromCookie(cookieJson: String, account: ProviderAccount): kotlin.Result<QuotaSnapshot> =
+    override suspend fun importFromCookie(
+        cookieJson: String,
+        account: ProviderAccount,
+    ): kotlin.Result<com.kmnexus.codexmeter.providers.ValidatedSessionImport> =
         kotlin.Result.failure(UnsupportedOperationException("Codex does not support cookie auth"))
 
     override suspend fun importFromOAuthPkce(
@@ -237,7 +242,7 @@ class CodexSessionImporter(
         verifier: String,
         redirectUri: String,
         account: ProviderAccount,
-    ): kotlin.Result<QuotaSnapshot> =
+    ): kotlin.Result<com.kmnexus.codexmeter.providers.ValidatedSessionImport> =
         kotlin.Result.failure(UnsupportedOperationException("Codex does not support OAuth PKCE auth"))
 
     private companion object {

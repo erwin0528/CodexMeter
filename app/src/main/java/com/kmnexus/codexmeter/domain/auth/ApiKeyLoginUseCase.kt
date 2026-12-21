@@ -18,6 +18,8 @@ class ApiKeyLoginUseCase(
     private val snapshotDao: QuotaSnapshotDao,
     private val currentAccountStore: CurrentAccountPreferences,
     private val clock: Clock = Clock.systemUTC(),
+    private val notificationTargetBoundary: com.kmnexus.codexmeter.notification.NotificationTargetBoundary =
+        com.kmnexus.codexmeter.notification.NotificationTargetBoundary(),
 ) {
     suspend fun importApiKey(
         providerId: ProviderId,
@@ -34,23 +36,25 @@ class ApiKeyLoginUseCase(
             now = now,
         )
 
-        val snapshotResult = importRouter.importApiKey(apiKey, account)
-        if (snapshotResult.isFailure) {
+        val importResult = importRouter.importApiKey(apiKey, account)
+        if (importResult.isFailure) {
             return Result.failure(
-                snapshotResult.exceptionOrNull()
+                importResult.exceptionOrNull()
                     ?: RuntimeException("Unknown import error"),
             )
         }
-        val snapshot = snapshotResult.getOrThrow()
+        val snapshot = importResult.getOrThrow().snapshot
 
         accountDao.upsert(account.toEntity())
         snapshotDao.insert(snapshot.toEntity())
-        currentAccountStore.updateCurrentAccountSelection(
-            CurrentAccountSelection(
-                providerId = providerId,
-                localAccountId = localAccountId,
-            ),
-        )
+        notificationTargetBoundary.serialize {
+            currentAccountStore.updateCurrentAccountSelection(
+                CurrentAccountSelection(
+                    providerId = providerId,
+                    localAccountId = localAccountId,
+                ),
+            )
+        }
 
         return Result.success(account)
     }

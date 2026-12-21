@@ -23,6 +23,7 @@ import com.kmnexus.codexmeter.domain.settings.DefaultPrimaryQuotaWindowPreferenc
 import com.kmnexus.codexmeter.domain.settings.NotificationPreferenceReader
 import com.kmnexus.codexmeter.domain.settings.NotificationPreferences
 import com.kmnexus.codexmeter.domain.settings.PrimaryQuotaWindowPreferenceReader
+import com.kmnexus.codexmeter.notification.NotificationAccountTargetResolver
 import com.kmnexus.codexmeter.notification.StatusNotificationStateLoader
 import com.kmnexus.codexmeter.ui.home.HomeCurrentQuotaStateLoader
 import java.time.Clock
@@ -40,6 +41,7 @@ internal class CurrentQuotaStateRepository(
     private val clock: Clock,
     private val currencyPreferenceReader: CurrencyPreferenceReader = DefaultCurrencyPreferenceReader,
     private val exchangeRateReader: ExchangeRateReader = DefaultExchangeRateReader,
+    private val notificationTargetResolver: NotificationAccountTargetResolver? = null,
 ) : HomeCurrentQuotaStateLoader, StatusNotificationStateLoader {
     override suspend fun loadCurrentState(): CurrentQuotaState {
         val selection = currentAccountReader.currentAccountSelection()
@@ -54,19 +56,22 @@ internal class CurrentQuotaStateRepository(
 
     override suspend fun loadStatusNotificationState(refreshedState: CurrentQuotaState): CurrentQuotaState {
         val preferences = notificationPreferenceReader.notificationPreferences()
-        val configuredAccount = preferences.persistentNotificationAccount
-            ?.let { selection ->
-                loadAccount(
-                    CurrentAccountSelection(
-                        providerId = selection.providerId,
-                        localAccountId = selection.localAccountId,
-                    ),
-                )
-            }
-        val fallbackSelection = currentAccountReader.currentAccountSelection()
-        val account = configuredAccount
-            ?: fallbackSelection?.let { loadAccount(it) }
-            ?: return unauthenticatedState()
+        val account = notificationTargetResolver?.let { resolver ->
+            resolver.resolveTargetSelection()?.let { loadAccount(it) }
+        } ?: run {
+            val configuredAccount = preferences.persistentNotificationAccount
+                ?.let { selection ->
+                    loadAccount(
+                        CurrentAccountSelection(
+                            providerId = selection.providerId,
+                            localAccountId = selection.localAccountId,
+                        ),
+                    )
+                }
+            val fallbackSelection = currentAccountReader.currentAccountSelection()
+            configuredAccount
+                ?: fallbackSelection?.let { loadAccount(it) }
+        } ?: return unauthenticatedState()
 
         val state = loadState(
             account = account,
@@ -133,15 +138,6 @@ internal class CurrentQuotaStateRepository(
         )
 }
 
-/**
- * Resolves the primary window for the persistent status notification.
- *
- * When the stored persistentNotificationWindowId belongs to a previous account and is absent from
- * the current account's snapshot, [CurrentQuotaState.primaryWindow] is null. The same applies when
- * the id is present but the provider stopped sending that slot (Codex without a secondary_window).
- * Rather than showing no quota in the notification, fall back to the account's own available
- * primary-candidate window, or else the first window in the snapshot.
- */
 internal fun resolveNotificationPrimaryWindow(state: CurrentQuotaState): QuotaWindow? {
     val chosen = state.primaryWindow?.takeUnless { it.availability == QuotaWindowAvailability.Missing }
     if (chosen != null) return chosen

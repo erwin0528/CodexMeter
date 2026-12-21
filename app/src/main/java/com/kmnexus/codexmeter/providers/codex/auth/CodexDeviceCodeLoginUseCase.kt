@@ -21,6 +21,7 @@ sealed interface CodexDeviceCodeLoginMode {
 
     data class Relogin(
         val expectedProviderAccountId: ProviderAccountId,
+        val expectedLocalAccountId: com.kmnexus.codexmeter.domain.model.LocalAccountId? = null,
     ) : CodexDeviceCodeLoginMode
 }
 
@@ -231,14 +232,11 @@ class CodexDeviceCodeLoginUseCase(
         return validateAndCommit(
             attemptId = ready.attemptId,
             session = ready.session,
+            allowNewRow = ready.mode !is CodexDeviceCodeLoginMode.Relogin,
+            expectedLocalAccountId = (ready.mode as? CodexDeviceCodeLoginMode.Relogin)?.expectedLocalAccountId,
         )
     }
 
-    /**
-     * Resolves an [CodexDeviceCodeLoginState.AccountMismatchDecision] by importing the held session as
-     * a new account. The importer reconciles by the actual chatgpt_account_id, so this connects (or
-     * rebinds to) the account the user actually signed into rather than the re-login target.
-     */
     suspend fun confirmAddAccountFromMismatch(): CodexDeviceCodeLoginState {
         val pending = stateMutex.withLock {
             activeAttempt as? ActiveAttempt.MismatchPending
@@ -246,6 +244,8 @@ class CodexDeviceCodeLoginUseCase(
         return validateAndCommit(
             attemptId = pending.attemptId,
             session = pending.session,
+            allowNewRow = true,
+            expectedLocalAccountId = null,
         )
     }
 
@@ -293,8 +293,6 @@ class CodexDeviceCodeLoginUseCase(
             }
             val mismatchState = accountMismatchState(attempt, session)
             if (mismatchState != null) {
-                // Re-login landed on a different Codex account. Hold the validated session so the user
-                // can confirm adding it as a NEW account (or cancel); nothing is imported until then.
                 currentState = mismatchState
                 activeAttempt = ActiveAttempt.MismatchPending(
                     attemptId = attempt.attemptId,
@@ -313,6 +311,8 @@ class CodexDeviceCodeLoginUseCase(
         return validateAndCommit(
             attemptId = attempt.attemptId,
             session = session,
+            allowNewRow = attempt.mode !is CodexDeviceCodeLoginMode.Relogin,
+            expectedLocalAccountId = (attempt.mode as? CodexDeviceCodeLoginMode.Relogin)?.expectedLocalAccountId,
         )
     }
 
@@ -338,6 +338,8 @@ class CodexDeviceCodeLoginUseCase(
     private suspend fun validateAndCommit(
         attemptId: DeviceCodeLoginAttemptId,
         session: CodexSessionPayload,
+        allowNewRow: Boolean,
+        expectedLocalAccountId: com.kmnexus.codexmeter.domain.model.LocalAccountId?,
     ): CodexDeviceCodeLoginState {
         stateMutex.withLock {
             if (!isLatestLocked(attemptId)) {
@@ -365,6 +367,8 @@ class CodexDeviceCodeLoginUseCase(
             is CodexSessionImporter.PrepareResult.Success -> commitPreparedImport(
                 attemptId = attemptId,
                 preparedImport = prepared.preparedImport,
+                allowNewRow = allowNewRow,
+                expectedLocalAccountId = expectedLocalAccountId,
             )
         }
     }
@@ -372,13 +376,18 @@ class CodexDeviceCodeLoginUseCase(
     private suspend fun commitPreparedImport(
         attemptId: DeviceCodeLoginAttemptId,
         preparedImport: CodexSessionImporter.PreparedImport,
+        allowNewRow: Boolean,
+        expectedLocalAccountId: com.kmnexus.codexmeter.domain.model.LocalAccountId?,
     ): CodexDeviceCodeLoginState =
         stateMutex.withLock {
             if (!isLatestLocked(attemptId)) {
                 return@withLock currentState
             }
             try {
-                when (val result = sessionImporter.commitPreparedDeviceCodeSession(preparedImport)) {
+                when (val result = sessionImporter.commitPreparedDeviceCodeSession(
+                    preparedImport.copy(expectedLocalAccountId = expectedLocalAccountId),
+                    allowNewRow,
+                )) {
                     is CodexSessionImporter.Result.Failure -> {
                         currentState = CodexDeviceCodeLoginState.ValidationFailed(attemptId, result.message)
                         currentState
@@ -462,7 +471,6 @@ class CodexDeviceCodeLoginUseCase(
             val session: CodexSessionPayload,
         ) : ActiveAttempt
 
-        /** A re-login whose account differs from the target, awaiting the user's add-or-cancel choice. */
         data class MismatchPending(
             override val attemptId: DeviceCodeLoginAttemptId,
             override val mode: CodexDeviceCodeLoginMode,
@@ -485,6 +493,7 @@ class CodexDeviceCodeLoginUseCase(
 
         suspend fun commitPreparedDeviceCodeSession(
             preparedImport: CodexSessionImporter.PreparedImport,
+            allowNewRow: Boolean,
         ): CodexSessionImporter.Result
     }
 }

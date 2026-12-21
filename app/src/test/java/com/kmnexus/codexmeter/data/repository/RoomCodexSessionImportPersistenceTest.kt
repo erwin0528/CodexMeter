@@ -2,6 +2,7 @@ package com.kmnexus.codexmeter.data.repository
 
 import androidx.datastore.preferences.preferencesDataStoreFile
 import androidx.room.Room
+import com.kmnexus.codexmeter.core.concurrency.VersionedStateGuard
 import com.kmnexus.codexmeter.data.local.db.CodexMeterDatabase
 import com.kmnexus.codexmeter.data.local.entity.ProviderAccountEntity
 import com.kmnexus.codexmeter.data.preferences.CurrentAccountPreferences
@@ -49,6 +50,8 @@ class RoomCodexSessionImportPersistenceTest {
                 account = account,
                 sessionEnvelope = envelope,
                 snapshot = snapshot,
+                allowNewRow = true,
+                    expectedLocalAccountId = null,
             )
 
             assertEquals(account.localAccountId, committed.account.localAccountId)
@@ -84,6 +87,8 @@ class RoomCodexSessionImportPersistenceTest {
                 account = account(localAccountId = "local-new"),
                 sessionEnvelope = envelope(localAccountId = "local-new"),
                 snapshot = snapshot(localAccountId = "local-new"),
+                allowNewRow = true,
+                    expectedLocalAccountId = null,
             )
 
             assertEquals(LocalAccountId("local-1"), committed.account.localAccountId)
@@ -108,6 +113,8 @@ class RoomCodexSessionImportPersistenceTest {
                 account = account(localAccountId = "local-new"),
                 sessionEnvelope = envelope(localAccountId = "local-new"),
                 snapshot = snapshot(localAccountId = "local-new"),
+                allowNewRow = true,
+                    expectedLocalAccountId = null,
             )
 
             val persisted = database.providerAccountDao().getById("local-1")!!.toDomainAccount()
@@ -126,6 +133,8 @@ class RoomCodexSessionImportPersistenceTest {
                     account = account(localAccountId = "local-1"),
                     sessionEnvelope = envelope(localAccountId = "local-1"),
                     snapshot = snapshot(localAccountId = "local-1"),
+                    allowNewRow = true,
+                    expectedLocalAccountId = null,
                 )
                 fail("Expected session save failure")
             } catch (_: IllegalStateException) {
@@ -150,6 +159,8 @@ class RoomCodexSessionImportPersistenceTest {
                     account = account(localAccountId = "local-1"),
                     sessionEnvelope = envelope(localAccountId = "local-1"),
                     snapshot = snapshot(localAccountId = "local-1"),
+                    allowNewRow = true,
+                    expectedLocalAccountId = null,
                 )
                 fail("Expected current account save failure")
             } catch (_: IllegalStateException) {
@@ -176,6 +187,8 @@ class RoomCodexSessionImportPersistenceTest {
                     account = account(localAccountId = "local-1"),
                     sessionEnvelope = envelope(localAccountId = "local-1"),
                     snapshot = snapshot(localAccountId = "local-1"),
+                    allowNewRow = true,
+                    expectedLocalAccountId = null,
                 )
                 fail("Expected room commit failure")
             } catch (_: IllegalStateException) {
@@ -210,6 +223,8 @@ class RoomCodexSessionImportPersistenceTest {
                     account = account(localAccountId = "local-1"),
                     sessionEnvelope = envelope(localAccountId = "local-1"),
                     snapshot = snapshot(localAccountId = "local-1"),
+                    allowNewRow = true,
+                    expectedLocalAccountId = null,
                 )
                 fail("Expected room commit failure")
             } catch (_: IllegalStateException) {
@@ -247,6 +262,7 @@ class RoomCodexSessionImportPersistenceTest {
             database = database,
             sessionStore = sessionStore,
             currentAccountStore = currentAccountStore ?: preferences,
+            stateGuard = VersionedStateGuard(),
             beforeRoomCommit = beforeRoomCommit,
         )
         try {

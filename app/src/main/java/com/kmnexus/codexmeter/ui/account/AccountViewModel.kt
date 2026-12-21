@@ -57,11 +57,9 @@ enum class AccountAddAccountIntent {
     LoginToCodex,
 }
 
-/** A one-shot request to re-authenticate a specific saved account, consumed by the route to navigate. */
 data class AccountReloginRequest(
     val providerId: ProviderId,
     val localAccountId: LocalAccountId,
-    /** The provider's account identity (Codex chatgpt_account_id); null when the provider has none. */
     val providerAccountId: String?,
 )
 
@@ -70,9 +68,7 @@ data class AccountQuotaSummaryUi(
     @get:StringRes val labelResId: Int,
     val percent: Int?,
     val valueText: String? = null,
-    /** Non-null when the balance was converted: shows the provider-native amount. */
     val originalValueText: String? = null,
-    /** Non-null for DeepSeek-style granted/topped-up breakdown (native currency). */
     val grantedText: String? = null,
     val toppedUpText: String? = null,
     /** 這個額度下次重置的時間；餘額型或還沒開始計時時為 null。 */
@@ -81,20 +77,17 @@ data class AccountQuotaSummaryUi(
     val weeklyForecast: com.kmnexus.codexmeter.domain.quota.WeeklyPaceForecast? = null,
 )
 
-/** A per-window quota alert toggle (label + current on/off state). */
 data class AccountAlertToggleUi(
     val windowId: String,
     @get:StringRes val labelResId: Int,
     val enabled: Boolean,
 )
 
-/** A single model's remaining quota inside a multi-model provider (MiniMax / Antigravity). */
 data class AccountModelUi(
     val displayName: String,
     val remainingPercent: Int,
 )
 
-/** A group of models sharing a family (Claude / Gemini Pro / Gemini Flash / GPT-OSS). */
 data class AccountModelFamilyUi(
     val name: String,
     val models: List<AccountModelUi>,
@@ -111,7 +104,6 @@ data class AccountItemUi(
     val displayName: String,
     val avatarInitial: String,
     val avatarColorKey: String,
-    /** Whether this is the default (Home-viewed) account. */
     val isDefault: Boolean,
     val status: AccountStatus,
     val tone: AccountStatusTone,
@@ -228,7 +220,6 @@ class AccountViewModel(
         publishState()
     }
 
-    /** Clears the one-shot re-login request once the route has navigated. */
     fun consumeReloginRequest() {
         if (pendingReloginRequest == null) return
         pendingReloginRequest = null
@@ -266,7 +257,6 @@ class AccountViewModel(
         )
     }
 
-    /** Pull-to-refresh: refresh every connected account in parallel, then reload the list. */
     fun refreshAllAccounts() {
         if (isRefreshing) return
         isRefreshing = true
@@ -387,7 +377,6 @@ class AccountViewModel(
             } catch (exception: CancellationException) {
                 throw exception
             } catch (_: Exception) {
-                // Alert evaluation is best-effort; the persisted setting will be honored on the next refresh.
             }
         }
     }
@@ -530,7 +519,7 @@ class AccountViewModel(
         val buckets = snapshot?.windows
             ?.filter { it.displayKind == QuotaWindowDisplayKind.MultiModelFraction }
             ?.flatMap { it.modelBuckets }
-            ?.filter { it.resetAt != null } // hide internal/code-completion models (chat_*, tab_*)
+            ?.filter { it.resetAt != null }
             .orEmpty()
         if (buckets.isEmpty()) return emptyList()
         return buckets
@@ -551,7 +540,6 @@ class AccountViewModel(
             }
     }
 
-    /** Classifies a model id into a display family; null hides it. Rules differ per provider. */
     private fun modelFamilyOf(providerId: ProviderId, modelId: String): String? {
         val id = modelId.lowercase()
         return when (providerId) {
@@ -571,7 +559,6 @@ class AccountViewModel(
             else -> null
         }
 
-    /** MiniMax surfaces every non-text-gen model, mirroring CodexBar's service categories. */
     private fun miniMaxModelFamily(id: String): String =
         when {
             id.contains("speech") || id.contains("tts") -> "Speech"
@@ -634,8 +621,6 @@ class AccountViewModel(
 
     private fun QuotaWindow.summaryValueText(): String? =
         when {
-            // Claude extra-usage is a spend meter: show the "$used / $limit" figure (carried in
-            // subLabel) instead of a remaining-percent, which would read as ambiguous here.
             windowId.value == "claude_extra_usage" -> subLabel
             displayKind == QuotaWindowDisplayKind.Balance -> formatProviderBalance(balanceAmount, balanceCurrency)
             displayKind == QuotaWindowDisplayKind.UsageCount ->
@@ -704,7 +689,6 @@ object NoopAccountQuotaAlertEvaluationRequester : AccountQuotaAlertEvaluationReq
     ) = Unit
 }
 
-/** Refreshes every connected account's quota in parallel (pull-to-refresh on the Account screen). */
 fun interface AccountRefreshAllUseCase {
     suspend fun refreshAll()
 }

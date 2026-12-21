@@ -187,6 +187,9 @@ class CodexMeterApp :
     val initialThemeMode: ThemeMode
         get() = appContainer.initialThemeMode
 
+    internal val debugFixtureBridge: com.kmnexus.codexmeter.app.DebugFixtureBridge?
+        get() = appContainer.debugFixtureBridge
+
     override fun onCreate() {
         super.onCreate()
         AppLocaleController.ensureFollowsSystemLocale(this)
@@ -195,7 +198,6 @@ class CodexMeterApp :
         com.kmnexus.codexmeter.app.LauncherShortcuts.publish(this)
         val scheduler = RefreshWorkScheduler.from(this)
         registerRefreshWork(scheduler)
-        // Re-apply the user's configured cadence (15/30 min, or Manual = cancel) once prefs are read.
         applicationScope.launch {
             val minutes = runCatching {
                 appContainer.notificationPreferences.notificationPreferences().backgroundRefreshIntervalMinutes

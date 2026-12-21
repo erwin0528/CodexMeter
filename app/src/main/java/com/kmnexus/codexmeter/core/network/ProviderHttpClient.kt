@@ -16,6 +16,8 @@ data class ProviderHttpResponse(
     val body: String,
     /** 回應帶的 Set-Cookie（只給需要輪替 Cookie 的 provider 用，例如 Gemini）；內容敏感，不得記錄。 */
     val setCookieHeaders: List<String> = emptyList(),
+    /** Response header names lower-cased (HTTP header names are case-insensitive). */
+    val headers: Map<String, String> = emptyMap(),
 )
 
 class ProviderHttpClient(
@@ -48,6 +50,7 @@ class ProviderHttpClient(
                     statusCode = response.code,
                     body = response.body.string(),
                     setCookieHeaders = response.headers("Set-Cookie"),
+                    headers = response.headers.toMap().mapKeys { (name, _) -> name.lowercase() },
                 )
             }
         }
@@ -76,6 +79,7 @@ class ProviderHttpClient(
                     statusCode = response.code,
                     body = response.body.string(),
                     setCookieHeaders = response.headers("Set-Cookie"),
+                    headers = response.headers.toMap().mapKeys { (name, _) -> name.lowercase() },
                 )
             }
         }
@@ -99,6 +103,7 @@ class ProviderHttpClient(
                     statusCode = response.code,
                     body = response.body.string(),
                     setCookieHeaders = response.headers("Set-Cookie"),
+                    headers = response.headers.toMap().mapKeys { (name, _) -> name.lowercase() },
                 )
             }
         }
@@ -112,9 +117,8 @@ class ProviderHttpClient(
 
     companion object {
         /**
-         * Client for credential-rotating requests (OAuth refresh grants). OkHttp silently replays a
-         * request after a connection failure; for a refresh token the server has already consumed,
-         * that replay burns the replacement credential — so transport retries stay off here.
+         * Disables OkHttp connection-failure replay so rotated OAuth refresh tokens
+         * are not burned (ADR-0004).
          */
         fun noRetry(): ProviderHttpClient = ProviderHttpClient(
             okHttpClient = OkHttpClient.Builder().retryOnConnectionFailure(false).build(),

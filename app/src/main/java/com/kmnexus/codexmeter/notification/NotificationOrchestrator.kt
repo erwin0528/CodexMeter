@@ -147,7 +147,6 @@ class NotificationOrchestrator {
         )
     }
 
-    /** Body pairs the remaining-quota figure (when known) with the freshness/status clause. */
     private fun statusBody(state: CurrentQuotaState): NotificationText {
         val statusText = NotificationText(statusBodyResource(state.status))
         val quota = quotaText(state) ?: return statusText

@@ -26,13 +26,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
-/**
- * Coordinates quota refreshes without owning provider-private session details.
- *
- * The single-flight map protects token refresh and quota fetch paths from running twice for the
- * same account. A failed provider result records a safe attempt but intentionally does not save a
- * quota snapshot, preserving the last successful data for app, widget and notification state.
- */
 class RefreshCoordinator(
     private val provider: RefreshProvider,
     private val snapshotStore: SnapshotStore,
@@ -44,7 +37,7 @@ class RefreshCoordinator(
         DefaultPrimaryQuotaWindowPreferenceReader,
     private val attemptIdProvider: AttemptIdProvider,
     private val clock: Clock,
-    private val stateGuard: VersionedStateGuard = VersionedStateGuard(),
+    private val stateGuard: VersionedStateGuard,
     private val selectedAccountReader: SelectedAccountReader? = null,
     private val perAccountEffectsPublisher: PerAccountQuotaEffectPublisher = NoopPerAccountQuotaEffectPublisher,
 ) {
@@ -72,9 +65,6 @@ class RefreshCoordinator(
             return flight.deferred.await()
         }
 
-        // Capture the version token BEFORE any provider I/O. If the user renames, switches or
-        // deletes the account while the network call is in flight, commitIfFresh will discard the
-        // late write-back deterministically instead of clobbering the newer state (rule A8).
         val epoch = stateGuard.captureReadToken(account.localAccountId)
         try {
             val result = executeRefresh(account = account, trigger = trigger, epoch = epoch)
@@ -169,6 +159,9 @@ class RefreshCoordinator(
         snapshot: QuotaSnapshot,
         epoch: SnapshotEpoch,
     ): RefreshResult.Success {
+        if (!accountStatusStore.existsAndNotDeleted(account)) {
+            return RefreshResult.Success(snapshot = snapshot)
+        }
         snapshotStore.save(snapshot)
         val finishedAt = clock.instant()
         val attempt = RefreshAttempt(
@@ -186,8 +179,6 @@ class RefreshCoordinator(
             diagnosticsDigest = null,
         )
         attemptStore.save(attempt)
-        // A successful refresh proves the credential works again, so clear a stale NeedsReauth flag;
-        // otherwise the account stays locked in the "需要重新登录" state forever despite fresh data.
         val recoveredAccount = if (account.status == AccountStatus.NeedsReauth) {
             accountStatusStore.markActive(account = account, updatedAt = finishedAt)
             account.copy(status = AccountStatus.Active, updatedAt = finishedAt)
@@ -211,7 +202,9 @@ class RefreshCoordinator(
         epoch: SnapshotEpoch,
     ): RefreshResult.Failure {
         val lastKnownGood = snapshotStore.latestFor(account)
-        // Read the previous attempt before saving this one, so the auth-failure streak can be seen.
+        if (!accountStatusStore.existsAndNotDeleted(account)) {
+            return RefreshResult.Failure(error = error, lastKnownGood = lastKnownGood)
+        }
         val previousAttempt = attemptStore.latestFor(account)
         val finishedAt = clock.instant()
         val attempt = RefreshAttempt(
@@ -247,6 +240,8 @@ class RefreshCoordinator(
         latestAttempt: RefreshAttempt,
         epoch: SnapshotEpoch,
     ) {
+        if (!accountStatusStore.existsAndNotDeleted(account)) return
+
         val state = currentQuotaStateFactory.create(
             account = account,
             latestSnapshot = latestSnapshot,
@@ -255,33 +250,23 @@ class RefreshCoordinator(
             primaryWindowId = primaryQuotaWindowPreferenceReader.primaryQuotaWindowId(),
         )
 
-        // Per-account effects (quota alerts, widget state) belong to the refreshed account itself:
-        // they fire for EVERY successful refresh regardless of which account is selected. Only the
-        // "current account" presentation write-back below is epoch-guarded. Spec: any alert-enabled
-        // account window can trigger threshold alerts (docs/SPEC.md alert rules).
         try {
             perAccountEffectsPublisher.publishAccountEffects(state)
         } catch (exception: CancellationException) {
             throw exception
         } catch (_: Exception) {
-            // Presentation effects must not turn a successful refresh into a refresh failure.
         }
 
-        // The durable snapshot/attempt writes above are keyed per account and always correct;
-        // what must be defended is the "current state" write-back to the status notification. The
-        // selection is re-read HERE, at commit time, so an account switch that happened while the
-        // network call was in flight is observed even if it never touched the guard's generation.
-        // A missing reader means the account dimension cannot be checked (tests that predate the
-        // guard) — fall back to the epoch's own account so generation/edit protection still applies.
-        // A reader that answers null means "no account selected": the commit correctly mismatches.
-        // All preparatory reads (state construction above, selection here) are done BEFORE entering
-        // commitIfFresh so its serialized critical section covers only validation + the write.
-        val selectedAccountId = if (selectedAccountReader != null) {
-            selectedAccountReader.selectedAccountId()
-        } else {
-            epoch.accountId
-        }
-        stateGuard.commitIfFresh(epoch = epoch, selectedAccountId = selectedAccountId) {
+        stateGuard.commitIfFresh(
+            epoch = epoch,
+            selectedAccountIdProvider = {
+                if (selectedAccountReader != null) {
+                    selectedAccountReader.selectedAccountId()
+                } else {
+                    epoch.accountId
+                }
+            },
+        ) {
             currentQuotaStatePublisher.publish(state)
         }
     }
@@ -295,24 +280,12 @@ class RefreshCoordinator(
         val deferred: CompletableDeferred<RefreshResult>,
         val owner: Boolean,
     )
-
 }
 
-/**
- * Reads the currently selected account fresh at commit time. Kept as a tiny refresh-local seam so
- * the coordinator does not depend on the data layer; AppContainer adapts CurrentAccountPreferences.
- * When null (tests that predate the guard), only generation/edit protection applies.
- */
 fun interface SelectedAccountReader {
     suspend fun selectedAccountId(): LocalAccountId?
 }
 
-/**
- * Per-account effects of a completed refresh: threshold alerts and widget updates belong to the
- * account that was refreshed, not to whichever account is currently selected. Implementations must
- * never use this channel to overwrite current-account presentation state — that path is the
- * epoch-guarded [CurrentQuotaStatePublisher].
- */
 fun interface PerAccountQuotaEffectPublisher {
     suspend fun publishAccountEffects(state: CurrentQuotaState)
 }
@@ -342,17 +315,14 @@ interface SnapshotStore {
 interface RefreshAttemptStore {
     suspend fun save(attempt: RefreshAttempt)
 
-    /**
-     * The account's most recent attempt, used to tell a repeated auth failure from a one-off. A
-     * store with no history answers null, which counts as "no failure before this one".
-     */
     suspend fun latestFor(account: ProviderAccount): RefreshAttempt? = null
 }
 
 interface RefreshAccountStatusStore {
+    suspend fun existsAndNotDeleted(account: ProviderAccount): Boolean = true
+
     suspend fun markNeedsReauth(account: ProviderAccount, updatedAt: Instant)
 
-    /** Clears a NeedsReauth flag once the account refreshes successfully again. */
     suspend fun markActive(account: ProviderAccount, updatedAt: Instant) = Unit
 }
 

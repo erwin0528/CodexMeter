@@ -2,12 +2,12 @@ package com.kmnexus.codexmeter.providers.claude.auth
 
 import com.kmnexus.codexmeter.data.secure.PayloadCipher
 import com.kmnexus.codexmeter.data.secure.ProviderSessionEnvelope
-import com.kmnexus.codexmeter.data.secure.SecureSessionStore
 import com.kmnexus.codexmeter.domain.model.ProviderAccount
 import com.kmnexus.codexmeter.domain.model.ProviderId
 import com.kmnexus.codexmeter.domain.quota.QuotaSnapshot
 import com.kmnexus.codexmeter.domain.quota.QuotaSnapshotSource
 import com.kmnexus.codexmeter.providers.SessionImporter
+import com.kmnexus.codexmeter.providers.ValidatedSessionImport
 import com.kmnexus.codexmeter.providers.claude.mapper.ClaudeUsageMapper
 import com.kmnexus.codexmeter.providers.claude.network.ClaudeUsageClient
 import com.kmnexus.codexmeter.providers.claude.session.ClaudeSessionPayload
@@ -18,7 +18,6 @@ import kotlinx.serialization.json.Json
 class ClaudeSessionImporter(
     private val tokenClient: OAuthTokenClient,
     private val client: ClaudeUsageClient,
-    private val sessionStore: SecureSessionStore,
     private val payloadCipher: PayloadCipher,
     private val clock: Clock = Clock.systemUTC(),
 ) : SessionImporter {
@@ -29,12 +28,9 @@ class ClaudeSessionImporter(
         verifier: String,
         redirectUri: String,
         account: ProviderAccount,
-    ): Result<QuotaSnapshot> {
-        // The interceptor passes the callback as `code#state` (Hermes / Claude Code format); the
-        // Anthropic token endpoint validates `state`, so split it back out for the exchange.
+    ): Result<ValidatedSessionImport> {
         val rawCode = code.substringBefore('#')
         val state = code.substringAfter('#', "").takeIf { it.isNotBlank() }
-        // The authorization code is not a bearer token: exchange it for real tokens first.
         val tokens = when (val result = tokenClient.exchangeAuthorizationCode(rawCode, verifier, redirectUri, state)) {
             is OAuthTokenClient.Result.Failure ->
                 return Result.failure(RuntimeException("Claude OAuth token exchange failed: ${result.error}"))
@@ -54,25 +50,26 @@ class ClaudeSessionImporter(
                 )
                 val jsonBytes = json.encodeToString(ClaudeSessionPayload.serializer(), payload).encodeToByteArray()
                 val encrypted = payloadCipher.encrypt(jsonBytes)
-                sessionStore.save(
-                    ProviderSessionEnvelope(
-                        providerId = CLAUDE_PROVIDER_ID.value,
-                        localAccountId = account.localAccountId.value,
-                        providerAccountId = account.providerAccountId?.value,
-                        schemaVersion = 1,
-                        payloadCiphertext = encrypted.ciphertext,
-                        payloadNonce = encrypted.nonce,
-                        createdAt = now.toString(),
-                        updatedAt = now.toString(),
-                    ),
+                val envelope = ProviderSessionEnvelope(
+                    providerId = CLAUDE_PROVIDER_ID.value,
+                    localAccountId = account.localAccountId.value,
+                    providerAccountId = account.providerAccountId?.value,
+                    schemaVersion = 1,
+                    payloadCiphertext = encrypted.ciphertext,
+                    payloadNonce = encrypted.nonce,
+                    createdAt = now.toString(),
+                    updatedAt = now.toString(),
                 )
                 Result.success(
-                    ClaudeUsageMapper.map(
-                        dto = usageResult.dto,
-                        localAccountId = account.localAccountId,
-                        providerAccountId = account.providerAccountId,
-                        fetchedAt = now,
-                        source = QuotaSnapshotSource.OAuthPkceLogin,
+                    ValidatedSessionImport(
+                        snapshot = ClaudeUsageMapper.map(
+                            dto = usageResult.dto,
+                            localAccountId = account.localAccountId,
+                            providerAccountId = account.providerAccountId,
+                            fetchedAt = now,
+                            source = QuotaSnapshotSource.OAuthPkceLogin,
+                        ),
+                        sessionEnvelope = envelope,
                     ),
                 )
             }
@@ -83,13 +80,13 @@ class ClaudeSessionImporter(
         apiKey: String,
         account: ProviderAccount,
         apiBaseUrl: String?,
-    ): Result<QuotaSnapshot> =
+    ): Result<ValidatedSessionImport> =
         Result.failure(UnsupportedOperationException("Claude does not support API key auth"))
 
     override suspend fun importFromCookie(
         cookieJson: String,
         account: ProviderAccount,
-    ): Result<QuotaSnapshot> =
+    ): Result<ValidatedSessionImport> =
         Result.failure(UnsupportedOperationException("Claude does not support cookie auth"))
 
     private companion object {

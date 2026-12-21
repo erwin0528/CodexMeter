@@ -24,6 +24,8 @@ class CurrentQuotaNotificationPublisher(
         PrimaryQuotaAlertWindowPreferenceReader,
     private val statusNotificationStateLoader: StatusNotificationStateLoader =
         PassthroughStatusNotificationStateLoader,
+    private val notificationTargetResolver: NotificationAccountTargetResolver? = null,
+    private val notificationTargetBoundary: NotificationTargetBoundary = NotificationTargetBoundary(),
     private val accountErrorEventReader: AccountErrorEventReader = NoopAccountErrorEventReader,
     private val clock: Clock,
     private val currencyPreferenceReader: CurrencyPreferenceReader = NoopCurrencyPreferenceReader,
@@ -33,48 +35,58 @@ class CurrentQuotaNotificationPublisher(
         val options = optionsReader.currentOptions()
         if (!options.notificationPermissionAvailable || !options.statusNotificationEnabled) {
             notificationSink.cancel(NotificationOrchestrator.STATUS_NOTIFICATION_ID)
+            return
         }
-        val statusState = if (options.notificationPermissionAvailable && options.statusNotificationEnabled) {
-            statusNotificationStateLoader.loadStatusNotificationState(refreshedState = state)
-        } else {
-            state
+        val statusState = statusNotificationStateLoader.loadStatusNotificationState(refreshedState = state)
+        notificationTargetBoundary.serialize {
+            if (!notificationTargetMatchesSelection(statusState)) {
+                return@serialize
+            }
+            val statusRequests = orchestrator.buildRequests(
+                state = statusState,
+                options = options.copy(
+                    quotaAlertsEnabled = false,
+                    accountErrorsEnabled = false,
+                ),
+            )
+            statusRequests.forEach(notificationSink::post)
         }
-        val statusRequests = orchestrator.buildRequests(
-            state = statusState,
-            options = options.copy(
-                quotaAlertsEnabled = false,
-                accountErrorsEnabled = false,
-            ),
-        )
-        val accountErrorEvent = if (options.notificationPermissionAvailable && options.accountErrorsEnabled) {
-            accountErrorEventReader.accountErrorEvent(state)
-        } else {
-            null
-        }
-        val accountErrorRequests = orchestrator.buildRequests(
-            state = state,
-            options = options.copy(
-                statusNotificationEnabled = false,
-                quotaAlertsEnabled = false,
-            ),
-            accountErrorEvent = accountErrorEvent,
-        )
-
-        statusRequests.forEach(notificationSink::post)
-        accountErrorRequests.forEach(notificationSink::post)
     }
 
-    /**
-     * Per-account threshold alerts. Unlike the status notification — which presents THE selected
-     * account — alerts belong to whichever account was refreshed: docs/SPEC.md states any
-     * alert-enabled account window can trigger. This channel therefore fires on every refresh,
-     * including background refreshes of non-selected accounts, and is intentionally NOT guarded by
-     * the state epoch: a stale write-back can never happen here because nothing is overwritten,
-     * alert de-duplication is already keyed per (account, window, resetAt, threshold).
-     */
+    private suspend fun notificationTargetMatchesSelection(state: CurrentQuotaState): Boolean {
+        val resolver = notificationTargetResolver
+        val result: Boolean
+        if (resolver == null) {
+            result = true
+        } else {
+            val target = resolver.resolveTargetSelection()
+            val stateAccount = state.account
+            result = if (stateAccount == null) {
+                target == null
+            } else {
+                target != null &&
+                    target.providerId == stateAccount.providerId &&
+                    target.localAccountId == stateAccount.localAccountId
+            }
+        }
+        return result
+    }
+
     override suspend fun publishAccountEffects(state: CurrentQuotaState) {
         val options = optionsReader.currentOptions()
-        if (!options.notificationPermissionAvailable || !options.quotaAlertsEnabled) return
+        if (!options.notificationPermissionAvailable) return
+        if (options.quotaAlertsEnabled) {
+            postQuotaAlerts(state = state, options = options)
+        }
+        if (options.accountErrorsEnabled) {
+            postAccountErrors(state = state, options = options)
+        }
+    }
+
+    private suspend fun postQuotaAlerts(
+        state: CurrentQuotaState,
+        options: NotificationRequestOptions,
+    ) {
         val thresholds = alertThresholdsReader.currentThresholds()
         val convertedState = convertForDisplay(state)
         val alertEvents = alertPolicy.evaluate(
@@ -98,6 +110,22 @@ class CurrentQuotaNotificationPublisher(
                     alertStateStore.markNotified(event = event, notifiedAt = notifiedAt)
                 }
         }
+    }
+
+    private suspend fun postAccountErrors(
+        state: CurrentQuotaState,
+        options: NotificationRequestOptions,
+    ) {
+        val accountErrorEvent = accountErrorEventReader.accountErrorEvent(state)
+        val accountErrorRequests = orchestrator.buildRequests(
+            state = state,
+            options = options.copy(
+                statusNotificationEnabled = false,
+                quotaAlertsEnabled = false,
+            ),
+            accountErrorEvent = accountErrorEvent,
+        )
+        accountErrorRequests.forEach(notificationSink::post)
     }
 
     private suspend fun convertForDisplay(state: CurrentQuotaState): CurrentQuotaState {

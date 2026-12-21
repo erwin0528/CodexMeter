@@ -130,8 +130,6 @@ fun CodexMeterNavHost(
     modifier: Modifier = Modifier,
     navController: NavHostController = rememberNavController(),
     startDestination: String = CodexMeterRoute.Home.route,
-    // Per-provider device-code login controllers; lookup falls back to the Noop controller so
-    // previews/tests stay valid with an empty map. The legacy Codex modes resolve the codex entry.
     deviceCodeLoginControllers: Map<ProviderId, DeviceCodeLoginController> = emptyMap(),
     deviceCodeLoginNotifiers: Map<ProviderId, DeviceCodeLoginNotifier> = emptyMap(),
     deviceCodeLoginNotifier: DeviceCodeLoginNotifier = NoopDeviceCodeLoginNotifier,
@@ -172,8 +170,6 @@ fun CodexMeterNavHost(
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route ?: CodexMeterRoute.Home.route
 
-    // The provider picker is a bottom sheet that unfolds from the tab bar; hoisted here so the sheet
-    // and the tab bar are siblings in the root Box (the bar must paint on top of the sheet).
     var providerSheetVisible by remember { mutableStateOf(false) }
 
     fun navigateToAddAccount(entryMode: AddAccountEntryMode) {
@@ -184,7 +180,6 @@ fun CodexMeterNavHost(
         providerSheetVisible = true
     }
 
-    // After a successful add, land on the Account tab and clear the add-account flow off the stack.
     fun navigateToAccountAfterSave() {
         navController.navigate(CodexMeterRoute.Account.route) {
             popUpTo(CodexMeterRoute.Home.route) { inclusive = false }
@@ -209,8 +204,6 @@ fun CodexMeterNavHost(
         navigateToAddAccount(nextMode)
     }
 
-    // Re-login goes straight to the account's own provider sign-in (no provider picker), carrying the
-    // target account so the new credential rebinds in place instead of creating a duplicate.
     fun navigateToRelogin(
         providerId: com.kmnexus.codexmeter.domain.model.ProviderId,
         localAccountId: com.kmnexus.codexmeter.domain.model.LocalAccountId,
@@ -219,7 +212,7 @@ fun CodexMeterNavHost(
         val config = com.kmnexus.codexmeter.providers.ProviderRegistry.configFor(providerId)
         val nextMode = when (config.authKind) {
             com.kmnexus.codexmeter.providers.ProviderAuthKind.OAuthWebView ->
-                AddAccountEntryMode.CodexRelogin(providerAccountId)
+                AddAccountEntryMode.CodexRelogin(providerAccountId, localAccountId)
             com.kmnexus.codexmeter.providers.ProviderAuthKind.ApiKeyImport ->
                 AddAccountEntryMode.ApiKeyInput(providerId, reloginAccountId = localAccountId)
             com.kmnexus.codexmeter.providers.ProviderAuthKind.CookieAuth ->
@@ -301,8 +294,6 @@ fun CodexMeterNavHost(
                     ) {
                         val useCase = apiKeyLoginUseCase
                         if (useCase != null) {
-                            // Region options for providers whose balance/usage API differs by platform.
-                            // Endpoint URLs are pending owner verification; persisted per account.
                             val regions = remember(entryMode.providerId) {
                                 when (entryMode.providerId.value) {
                                     "zai" -> listOf(
@@ -313,8 +304,6 @@ fun CodexMeterNavHost(
                                         ApiKeyAuthRegion("🌍 国际站 (api.minimax.io)", "https://api.minimax.io"),
                                         ApiKeyAuthRegion("🇨🇳 中国站 (api.minimaxi.com)", "https://api.minimaxi.com"),
                                     )
-                                    // Kimi Code console keys live on one of two platforms; the first
-                                    // entry is the default region.
                                     "kimi_code" -> listOf(
                                         ApiKeyAuthRegion("🇨🇳 中国站 (api.kimi.com)", "https://api.kimi.com"),
                                         ApiKeyAuthRegion("🌍 国际站 (api.kimi.ai)", "https://api.kimi.ai"),
@@ -401,7 +390,6 @@ fun CodexMeterNavHost(
                                         ),
                                         localStorageTokenKey = "access_token",
                                         tipResId = R.string.auth_tip_kimi,
-                                        // Open the login modal automatically, unless it is already shown.
                                         injectOnLoadJs = """
                                             if(!document.querySelector('input[type=tel]')){
                                               var t=[].slice.call(document.querySelectorAll('a,button,[role=button]'))
@@ -488,11 +476,6 @@ fun CodexMeterNavHost(
                                             tipResId = R.string.auth_tip_claude,
                                         )
                                     }
-                                    // The embedded WebView now passes Google's bot/UA checks, so we
-                                    // intercept the loopback redirect in-app instead of bouncing to an
-                                    // external browser (which never returned the callback). Google's
-                                    // loopback clients accept any 127.0.0.1 port; nothing actually binds
-                                    // it — the redirect is caught before the WebView loads it.
                                     "antigravity" -> {
                                         val redirectUri = "http://127.0.0.1:8089/callback"
                                         val authUrl = buildOAuthUrl(
@@ -657,8 +640,6 @@ fun CodexMeterNavHost(
             }
         }
         }
-        // The per-provider login flow is a full-screen modal; hiding the tab bar there keeps its
-        // actions and error text from being covered by the floating bar.
         val showBottomBar = tabs.any { it.route == currentRoute }
         // 帳號、設定分頁：兩隻貓在整個內容區亂跑（首頁已經有陽台，不重複）。地板＝分頁列膠囊上緣。
         // 外層 Box 沒有任何點擊處理，只有貓身上吃得到觸控，下面的內容照樣點得到。
@@ -683,7 +664,6 @@ fun CodexMeterNavHost(
             tabs = tabs,
             currentRoute = currentRoute,
             onTabSelected = { tab ->
-                // Don't leave the picker hovering over a freshly switched tab.
                 providerSheetVisible = false
                 navController.navigate(tab.route) {
                     popUpTo(navController.graph.findStartDestination().id) {
@@ -695,9 +675,6 @@ fun CodexMeterNavHost(
             },
         )
         }
-        // Provider picker sheet — rendered LAST so it paints over the tab bar: the panel grows up
-        // out of the bar's position and covers it while open. Dismisses before branching into the
-        // per-provider full-screen login.
         ProviderSelectionSheet(
             visible = providerSheetVisible,
             onProviderSelected = { providerId ->
@@ -809,8 +786,6 @@ private fun CodexMeterBottomBar(
                         .align(Alignment.CenterStart)
                         .clip(CodexMeterShapes.lg)
                         .background(
-                            // Light: a near-opaque raised pill. Dark: a faint white sheen so the
-                            // selected tab reads as gently raised, not a bright light blob.
                             if (CodexMeterTheme.colors.isDark) {
                                 Color.White.copy(alpha = 0.12f)
                             } else {

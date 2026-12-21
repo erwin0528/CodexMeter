@@ -25,23 +25,14 @@ class AccountMutationRepository(
     private val currentAccountStateRepublisher: CurrentAccountStateRepublisher = NoopCurrentAccountStateRepublisher,
     private val clock: Clock,
     private val refreshScope: CoroutineScope? = null,
-    private val stateGuard: VersionedStateGuard = VersionedStateGuard(),
+    private val stateGuard: VersionedStateGuard,
+    private val notificationTargetBoundary: com.kmnexus.codexmeter.notification.NotificationTargetBoundary =
+        com.kmnexus.codexmeter.notification.NotificationTargetBoundary(),
 ) : DefaultAccountSelectUseCase, AccountRenameUseCase {
-    /**
-     * Completes once the chosen account is durably in the default-account slot — the single source
-     * every consumer (Home, cold start, background-refresh status, notification fallback, widget
-     * default) reads. This can take arbitrarily long (Room/DataStore may suspend), so callers that
-     * want "selection is saved" must await this — not [selectDefaultAccount], which additionally
-     * waits for the network refresh.
-     */
     override suspend fun persistDefaultAccountSelection(
         providerId: ProviderId,
         localAccountId: LocalAccountId,
     ): Boolean {
-        // beginEdit advances the generation BEFORE the durable write: any refresh epoch captured
-        // earlier is stale the moment the switch starts, and a commit landing mid-switch is dropped
-        // because inFlightEdits > 0. The epoch's account check (re-read at commit time) is the
-        // second, independent layer that discards the write even after the edit completes.
         stateGuard.beginEdit()
         try {
             val account = providerAccountDao.getById(localAccountId.value)
@@ -49,22 +40,20 @@ class AccountMutationRepository(
                 ?.toDomain()
                 ?: return false
 
-            currentAccountStore.updateCurrentAccountSelection(
-                CurrentAccountSelection(
-                    providerId = account.providerId,
-                    localAccountId = account.localAccountId,
-                ),
-            )
+            notificationTargetBoundary.serialize {
+                currentAccountStore.updateCurrentAccountSelection(
+                    CurrentAccountSelection(
+                        providerId = account.providerId,
+                        localAccountId = account.localAccountId,
+                    ),
+                )
+            }
             return true
         } finally {
             stateGuard.endEdit()
         }
     }
 
-    /**
-     * Post-selection refresh for the account. Runs on [refreshScope] (joined, so callers learn
-     * when the refreshed snapshot is persisted); without a scope it runs inline.
-     */
     override suspend fun refreshSelectedAccount(
         providerId: ProviderId,
         localAccountId: LocalAccountId,
@@ -92,9 +81,6 @@ class AccountMutationRepository(
         localAccountId: LocalAccountId,
         displayName: String,
     ): ProviderAccount? {
-        // The generation advance invalidates every refresh epoch captured before the rename: a
-        // provider response landing now would carry the pre-rename account object and must not be
-        // published over the edited state. The republish below then re-reads the durable rows.
         stateGuard.beginEdit()
         val renamedAccount = try {
             val existing = providerAccountDao.getById(localAccountId.value)
@@ -131,8 +117,6 @@ class AccountMutationRepository(
         } catch (exception: CancellationException) {
             throw exception
         } catch (_: Exception) {
-            // Persistence already succeeded; widget/refresh republish failures are recovered by
-            // the next app open or refresh and must not roll back the user-visible mutation.
         }
     }
 }

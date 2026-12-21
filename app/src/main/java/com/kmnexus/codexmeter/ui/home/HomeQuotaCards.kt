@@ -44,7 +44,6 @@ import com.kmnexus.codexmeter.ui.theme.CodexMeterTypography
 @Composable
 internal fun HomeQuotaCards(quotaCards: List<HomeQuotaCardUi>) {
     if (quotaCards.isEmpty()) return
-    // Two cards per row by default; an odd trailing card stretches to a full row.
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(CodexMeterSpacing.md),
