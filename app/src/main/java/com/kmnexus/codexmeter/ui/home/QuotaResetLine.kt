@@ -31,6 +31,9 @@ import java.time.Instant
 private const val COUNTDOWN_TICK_MILLIS = 30_000L
 private const val FULL_SWEEP_DEGREES = 360f
 private const val START_AT_TOP_DEGREES = -90f
+
+/** 卡片只有半個螢幕寬，系統字放大時折行，不要用「…」把時間吃掉。 */
+private const val RESET_MAX_LINES = 3
 private val RingSize: Dp = 34.dp
 private val RingStroke: Dp = 4.dp
 
@@ -48,7 +51,7 @@ internal fun rememberTickingNow(): Instant {
 }
 
 /**
- * 額度卡底下兩行：「還有 2 小時 13 分重置」（倒數，比較好判斷要不要趕快用）＋「21:42 重置」。
+ * 額度卡底下兩行：「還有 2小時13分」（倒數，比較好判斷要不要趕快用）＋「21:42 重置」。
  * 被週額度卡住時第二行沿用「週額度用完，X 才恢復」，不然會以為很快就能用。
  */
 @Composable
@@ -67,7 +70,7 @@ internal fun QuotaResetLine(card: HomeQuotaCardUi, now: Instant) {
             },
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
+            maxLines = RESET_MAX_LINES,
             overflow = TextOverflow.Ellipsis,
         )
     }
@@ -81,7 +84,7 @@ private fun ResetText(text: String) {
         text = text,
         style = MaterialTheme.typography.labelSmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        maxLines = 1,
+        maxLines = RESET_MAX_LINES,
         overflow = TextOverflow.Ellipsis,
     )
 }
