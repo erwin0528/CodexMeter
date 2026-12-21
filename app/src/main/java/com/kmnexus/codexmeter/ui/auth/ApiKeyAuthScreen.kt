@@ -64,7 +64,9 @@ fun ApiKeyAuthScreen(
     regions: List<ApiKeyAuthRegion> = emptyList(),
     onSaved: () -> Unit = onBack,
 ) {
-    val config = remember(providerId) { ProviderRegistry.configFor(providerId) }
+    // 只拿名稱和圖示：未知的 AI 也能顯示（名稱退回 id、不畫圖示），不會因為查不到登記而當掉
+    val displayName = remember(providerId) { ProviderRegistry.displayNameFor(providerId) }
+    val iconResId = remember(providerId) { ProviderRegistry.iconFor(providerId) }
     var apiKey by remember { mutableStateOf("") }
     var label by remember { mutableStateOf("") }
     var keyVisible by remember { mutableStateOf(false) }
@@ -96,7 +98,7 @@ fun ApiKeyAuthScreen(
     }
 
     AuthScaffold(
-        title = config.displayName,
+        title = displayName,
         onBack = onBack,
         modifier = modifier,
     ) {
@@ -119,18 +121,20 @@ fun ApiKeyAuthScreen(
                     .background(CodexMeterTheme.colors.accentSoft),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(
-                    painter = painterResource(id = config.iconResId),
-                    contentDescription = config.displayName,
-                    modifier = Modifier.size(44.dp),
-                    tint = CodexMeterTheme.colors.primary,
-                )
+                iconResId?.let { resId ->
+                    Icon(
+                        painter = painterResource(id = resId),
+                        contentDescription = displayName,
+                        modifier = Modifier.size(44.dp),
+                        tint = CodexMeterTheme.colors.primary,
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.height(CodexMeterSpacing.md))
 
             Text(
-                text = config.displayName,
+                text = displayName,
                 style = MaterialTheme.typography.headlineSmall,
                 color = MaterialTheme.colorScheme.onBackground,
             )
@@ -138,7 +142,7 @@ fun ApiKeyAuthScreen(
             Spacer(modifier = Modifier.height(CodexMeterSpacing.sm))
 
             Text(
-                text = stringResource(R.string.auth_api_key_hint_format, config.displayName),
+                text = stringResource(R.string.auth_api_key_hint_format, displayName),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
