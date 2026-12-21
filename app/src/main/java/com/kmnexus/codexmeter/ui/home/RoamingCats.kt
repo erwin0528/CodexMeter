@@ -257,6 +257,7 @@ private fun BoxScope.RoamingCat(
     // 姿勢（轉向、壓扁）很少變，用 derivedStateOf 才不會每幀重組
     val pose by remember(state) { derivedStateOf { RoamPose.of(state.value) } }
     val asleep by remember(state) { derivedStateOf { state.value.motion == RoamMotion.Sleep } }
+    val style = LocalCatStyle.current
     Box(
         modifier = Modifier
             .size(CAT_SIZE)
@@ -265,7 +266,7 @@ private fun BoxScope.RoamingCat(
                 translationX = with(density) { state.value.x.dp.roundToPx().toFloat() }
                 translationY = with(density) { state.value.y.dp.roundToPx().toFloat() }
                 rotationZ = pose.rotation
-                scaleY = pose.scaleY
+                scaleY = style.outerScaleY(pose.scaleY)
             }
             .semantics { contentDescription = line ?: "" }
             .pointerInput(interaction, sleepy) {
@@ -297,7 +298,6 @@ private fun BoxScope.RoamingCat(
                 )
             },
     ) {
-        val style = LocalCatStyle.current
         if (style != CatStyle.CLASSIC) {
             StyledCat(
                 style = style,

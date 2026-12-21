@@ -21,15 +21,8 @@ import com.kmnexus.codexmeter.domain.cat.CatActivity
 import kotlin.math.floor
 import kotlin.math.roundToInt
 
-/**
- * 流線貓：阿蝕用 Gemini 畫的 13 格貓咪套圖（沙金貓、炭黑貓、深色模式的發光線稿貓）。
- * 每張套圖是一列 13 格、每格 160×160、底部對齊；這裡依動作挑格子，
- * 走路時「壓低 A／壓低 B」兩格交替就是步伐，閒著會眨眼、歪頭、回頭看。
- */
+/** 用套圖畫的貓：每張套圖是一列、每格 160×160、底部對齊，依動作挑格子。 */
 internal enum class SpriteSheet(val res: Int, val frames: SpriteFrames, val altPoses: Boolean = false) {
-    SAND(R.drawable.cat_sheet_sand, SpriteFrame),
-    BLACK(R.drawable.cat_sheet_black, SpriteFrame),
-    OUTLINE_DARK(R.drawable.cat_sheet_outline_dark, SpriteFrame),
     CHUBBY_ORANGE(R.drawable.cat_chubby_orange, ChubbyFrame),
     CHUBBY_BLACK(R.drawable.cat_chubby_black, ChubbyFrame),
     // 深色線稿貓的套圖多 6 格備用姿勢（第 12～17 格），每次停下來隨機挑一組
@@ -50,63 +43,10 @@ internal interface SpriteFrames {
     fun alt(index: Int): Int = index
 }
 
-/** 套圖裡每一格是什麼（照 Gemini 交接包的索引）。 */
-internal object SpriteFrame : SpriteFrames {
-    const val IDLE_SIT = 0
-    const val HEAD_TILT = 1
-    const val WINK = 2
-    const val BLINK = 3
-    const val HAPPY = 4
-    const val HAPPY_OPEN = 5
-    const val SLEEP = 6
-    const val GROOM = 7
-    const val LOAF = 8
-    const val ALERT = 9
-    const val LOOK_BACK = 10
-    const val CROUCH_A = 11
-    const val CROUCH_B = 12
-    const val CELL = 160
-    const val COUNT = 13
-    override val cell: Int get() = CELL
-
-    /** 閒著的時候偶爾換的小表情：歪頭、眨一隻眼、回頭看、開心。 */
-    private val IDLE_ACCENTS = intArrayOf(HEAD_TILT, WINK, LOOK_BACK, HAPPY, HEAD_TILT, ALERT)
-
-    /**
-     * 依動作挑格子。stride 是步伐相位（0～1），t 是經過秒數（拿來排眨眼、小表情）。
-     * 純計算，好測：每個動作一定落在 0～12 之間。
-     */
-    override fun pick(activity: CatActivity, stride: Float, t: Float, purring: Boolean): Int = when (activity) {
-        CatActivity.Walk, CatActivity.Trot -> if (stride % 1f < HALF) CROUCH_A else CROUCH_B
-        CatActivity.Crouch, CatActivity.Land, CatActivity.Eat -> CROUCH_A
-        CatActivity.Air, CatActivity.Stretch -> CROUCH_B
-        CatActivity.Sleep -> SLEEP
-        CatActivity.Groom -> GROOM
-        CatActivity.Loaf, CatActivity.Lie -> LOAF
-        CatActivity.Dragged -> HEAD_TILT
-        CatActivity.Stand -> ALERT
-        CatActivity.Sit -> if (purring) HAPPY else idle(t)
-    }
-
-    // 每 4.3 秒眨一次眼（閉 0.18 秒）；每 7 秒的開頭 1.4 秒換一個小表情（輪流，不隨機，同一秒畫兩次結果一樣）
-    private fun idle(t: Float): Int = when {
-        !t.isFinite() || t < 0f -> IDLE_SIT
-        t % BLINK_PERIOD > BLINK_PERIOD - BLINK_SECONDS -> BLINK
-        t % ACCENT_PERIOD < ACCENT_SECONDS -> IDLE_ACCENTS[floor(t / ACCENT_PERIOD).toInt().mod(IDLE_ACCENTS.size)]
-        else -> IDLE_SIT
-    }
-
-    private const val HALF = 0.5f
-    private const val BLINK_PERIOD = 4.3f
-    private const val BLINK_SECONDS = 0.18f
-    private const val ACCENT_PERIOD = 7f
-    private const val ACCENT_SECONDS = 1.4f
-}
-
 /**
  * 胖胖貓：阿蝕用 Gemini 畫的第二套貓（胖橘貓、炭黑貓、深色模式發光線稿貓），純側面。
  * 一列 12 格、每格 160×160、腳底貼齊底部（tools/cutchubby.py 從 art/gemini/chubby 產生）：
- * 0～3 是走路循環，4 蹲低、5 身體拉長（起跳、飛撲用），6 站、7 低頭吃、8 吃飽瞇眼、9 側坐、10 蜷著睡、11 被摸開心。
+ * 0～3 是走路循環，4 貼地伸長（伸懶腰用）、5 身體拉長（起跳、空中、落地用），6 站、7 低頭吃、8 吃飽瞇眼、9 側坐、10 蜷著睡、11 被摸開心。
  */
 internal object ChubbyFrame : SpriteFrames {
     const val WALK_FIRST = 0
@@ -131,15 +71,16 @@ internal object ChubbyFrame : SpriteFrames {
     // 走路和跳躍的格子沒有備用版（換了腳步會亂），只換停下來的姿勢
     override fun alt(index: Int): Int = if (index in STAND..TAP) index + ALT_SHIFT else index
 
-    // 壓低身體、尾巴甩平的兩格：混在走路裡會上下彈，只給蹲低準備跳、飛撲用
+    // 壓低身體、尾巴甩平的兩格：混在走路裡會上下彈，走路不用。
+    // 跳躍從頭到尾都用 LEAP：CROUCH 整隻貼地，起跳落地各閃一下看起來像被壓扁，只留給伸懶腰
     const val CROUCH = 4
     const val LEAP = 5
 
     override fun pick(activity: CatActivity, stride: Float, t: Float, purring: Boolean): Int = when (activity) {
         // 一個步伐相位（0～1）走完四格：步伐跟著實際移動距離，走多快腳就換多快
         CatActivity.Walk, CatActivity.Trot -> WALK_FIRST + walkFrame(stride)
-        CatActivity.Crouch, CatActivity.Land -> CROUCH
-        CatActivity.Air, CatActivity.Stretch -> LEAP
+        CatActivity.Crouch, CatActivity.Air, CatActivity.Land -> LEAP
+        CatActivity.Stretch -> CROUCH
         CatActivity.Eat -> EAT
         CatActivity.Sleep -> SLEEP
         CatActivity.Groom -> HAPPY
@@ -182,6 +123,8 @@ internal fun SpriteCat(
     val time = remember { floatArrayOf(0f) }
     val frame = remember { mutableLongStateOf(0L) }
     val pose = remember { PoseBlend() }
+    val ease = remember { SquashEase() }
+    val currentActivity by rememberUpdatedState(activity)
     val currentSpeed by rememberUpdatedState(speed)
     LaunchedEffect(animate) {
         if (!animate) return@LaunchedEffect
@@ -191,6 +134,7 @@ internal fun SpriteCat(
             val dt = ((now - last) / NANOS).coerceIn(0f, MAX_DT)
             clock.advance(dt, currentSpeed() * sheet.frames.strideRate)
             time[0] += dt
+            ease.advance(spriteSquash(currentActivity(), clock.breath), dt)
             last = now
             frame.longValue = now
         }
@@ -203,7 +147,7 @@ internal fun SpriteCat(
         val picked = frames.pick(act, clock.stride, time[0], purring())
         val index = if (pose.useAlt) frames.alt(picked) else picked
         val fading = pose.show(index, act, time[0], animated = animate)
-        val (sx, sy) = squash(act, clock.breath)
+        val (sx, sy) = ease.current
         val side = minOf(size.width, size.height)
         val left = ((size.width - side) / 2f).roundToInt()
         val top = (size.height - side).roundToInt()
