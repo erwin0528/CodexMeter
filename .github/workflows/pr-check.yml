@@ -54,20 +54,34 @@ jobs:
           GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx3072m -Dfile.encoding=UTF-8"
         run: ./gradlew detekt :app:testDebugUnitTest :app:lintDebug --no-daemon --stacktrace
 
-      # 把貓咪截圖重新拍一次，放進 artifact，合併前可以先下載來看長怎樣
+      # 把貓咪截圖重新拍一次，放進 artifact，合併前可以先下載來看長怎樣。
+      # round_cat_activities 有麻糬圓貓、流線貓、胖胖貓；cat_terrace、cat_family 是 Q 版貓。
+      # repo 裡本來就有舊圖，所以先刪掉再拍：沒拍出來才會真的缺檔，不會拿舊圖矇混過關。
       - name: Record cat screenshots
         env:
           GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx3072m -Dfile.encoding=UTF-8"
-        run: ./gradlew :app:recordRoborazziDebug --tests '*RoundCatGoldenScreenshotTest*' --no-daemon
+        run: |
+          cd app/src/test/roborazzi
+          shots=$(ls round_cat_activities.png cat_*.png)
+          rm -f $shots
+          cd "$GITHUB_WORKSPACE"
+          ./gradlew :app:recordRoborazziDebug --tests '*CatGoldenScreenshotTest*' --no-daemon
+          cd app/src/test/roborazzi
+          for shot in $shots; do
+            # 截圖沒產出就算沒過（阿蝕的規矩）
+            [ -s "$shot" ] || { echo "::error::貓截圖沒產出：$shot"; exit 1; }
+          done
+          echo "::notice::貓截圖尺寸 $(file $shots | sed -E 's/: PNG image data, /=/; s/, .*//' | tr '\n' ' ')"
 
       - name: Upload screenshots
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: cat-screenshots
-          path: app/src/test/roborazzi/round_cat_activities.png
+          path: |
+            app/src/test/roborazzi/round_cat_activities.png
+            app/src/test/roborazzi/cat_*.png
           retention-days: 14
-          # 截圖沒產出就算沒過（阿蝕的規矩），不要只發警告
           if-no-files-found: error
 
       - name: Upload test reports

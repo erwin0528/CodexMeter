@@ -191,6 +191,7 @@
     <string name="account_collapse">Collapse</string>
     <string name="account_rename">Rename</string>
     <string name="account_relogin">Re-login</string>
+    <string name="account_provider_unavailable">This version no longer supports this AI, so you can\'t sign in to it. Saved data is untouched.</string>
     <string name="account_delete">Delete</string>
     <string name="account_rename_dialog_title">Rename account</string>
     <string name="account_rename_field_label">Account name</string>
