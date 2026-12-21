@@ -67,6 +67,8 @@ jobs:
           name: cat-screenshots
           path: app/src/test/roborazzi/round_cat_activities.png
           retention-days: 14
+          # 截圖沒產出就算沒過（阿蝕的規矩），不要只發警告
+          if-no-files-found: error
 
       - name: Upload test reports
         if: failure()
