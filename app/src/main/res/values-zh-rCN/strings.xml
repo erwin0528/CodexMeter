@@ -680,4 +680,6 @@
     <string name="home_service_status_minor">%1$s 官方服务部分异常</string>
     <string name="home_service_status_major">%1$s 官方服务中断</string>
     <string name="home_service_status_hint">来自官方状态页</string>
+    <string name="home_muse_entry_title">Muse（测试版）</string>
+    <string name="home_muse_entry_hint">点一下打开 Muse，在它的设置里查看用量。这里不会自动抓取数字。</string>
 </resources>

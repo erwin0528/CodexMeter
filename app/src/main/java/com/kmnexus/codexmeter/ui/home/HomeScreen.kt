@@ -235,6 +235,8 @@ fun HomeScreen(
             }
         }
 
+        MuseEntryCard()
+
         Spacer(modifier = Modifier.height(CodexMeterSpacing.bottomNavigationClearance))
     }
     if (realCats) HomePerchCats(floorInset = CodexMeterSpacing.bottomNavigationClearance)
