@@ -679,4 +679,6 @@
     <string name="home_service_status_minor">%1$s service is partly degraded</string>
     <string name="home_service_status_major">%1$s service is down</string>
     <string name="home_service_status_hint">From the official status page</string>
+    <string name="home_muse_entry_title">Muse (beta)</string>
+    <string name="home_muse_entry_hint">Tap to open Muse and check your usage in its settings. Numbers are not fetched here.</string>
 </resources>
