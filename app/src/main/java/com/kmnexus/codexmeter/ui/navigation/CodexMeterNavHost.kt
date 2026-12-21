@@ -188,7 +188,8 @@ fun CodexMeterNavHost(
     }
 
     fun navigateBasedOnAuthType(providerId: com.kmnexus.codexmeter.domain.model.ProviderId) {
-        val config = com.kmnexus.codexmeter.providers.ProviderRegistry.configFor(providerId)
+        // 查不到這家 AI 的登記（例如已停用）就不導航，避免整個 app 當掉；之後再補提示
+        val config = com.kmnexus.codexmeter.providers.ProviderRegistry.configOrNull(providerId) ?: return
         val nextMode = when (config.authKind) {
             com.kmnexus.codexmeter.providers.ProviderAuthKind.OAuthWebView ->
                 AddAccountEntryMode.LoginToCodex
@@ -209,7 +210,8 @@ fun CodexMeterNavHost(
         localAccountId: com.kmnexus.codexmeter.domain.model.LocalAccountId,
         providerAccountId: String?,
     ) {
-        val config = com.kmnexus.codexmeter.providers.ProviderRegistry.configFor(providerId)
+        // 查不到這家 AI 的登記（例如已停用）就不導航，避免整個 app 當掉；之後再補提示
+        val config = com.kmnexus.codexmeter.providers.ProviderRegistry.configOrNull(providerId) ?: return
         val nextMode = when (config.authKind) {
             com.kmnexus.codexmeter.providers.ProviderAuthKind.OAuthWebView ->
                 AddAccountEntryMode.CodexRelogin(providerAccountId, localAccountId)

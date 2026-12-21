@@ -4,6 +4,7 @@ import com.kmnexus.codexmeter.domain.model.ProviderId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -71,5 +72,23 @@ class ProviderRegistryTest {
         // Picker order is alphabetical by display name: "Kimi" < "Kimi Code API" < "MiniMax".
         assertEquals(ids.indexOf(ProviderRegistry.KIMI) + 1, ids.indexOf(ProviderRegistry.KIMI_CODE))
         assertTrue(ids.indexOf(ProviderRegistry.KIMI_CODE) < ids.indexOf(ProviderRegistry.MINIMAX))
+    }
+
+    // 手機裡可能留著已從清單移除的 AI 帳號：查詢要回 null／退回 id，不能丟例外讓 app 當掉
+    @Test
+    fun configOrNull_returnsNullForUnknownProvider() {
+        assertNull(ProviderRegistry.configOrNull(ProviderId("retired_provider")))
+    }
+
+    @Test
+    fun configOrNull_returnsSameConfigAsConfigForWhenKnown() {
+        val claude = ProviderRegistry.CLAUDE
+        assertEquals(ProviderRegistry.configFor(claude), ProviderRegistry.configOrNull(claude))
+    }
+
+    @Test
+    fun displayNameAndIcon_fallBackForUnknownProvider() {
+        assertEquals("retired_provider", ProviderRegistry.displayNameFor(ProviderId("retired_provider")))
+        assertNull(ProviderRegistry.iconFor(ProviderId("retired_provider")))
     }
 }

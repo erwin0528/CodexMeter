@@ -141,8 +141,16 @@ object ProviderRegistry {
         ),
     )
 
+    /** 找不到會丟例外，只給 id 一定來自 [all] 的地方用；id 可能來自舊資料或導航時改用 [configOrNull]。 */
     fun configFor(providerId: ProviderId): ProviderConfig =
         all.first { it.providerId == providerId }
+
+    /**
+     * 找不到就回 null，不丟例外。手機裡可能還留著已經從清單拿掉的 AI 帳號（停用、改名、舊資料），
+     * 畫面和導航一律用這個，讓單一 AI 的登記消失時只影響那張卡片，不讓整個 app 當掉。
+     */
+    fun configOrNull(providerId: ProviderId): ProviderConfig? =
+        all.firstOrNull { it.providerId == providerId }
 
     @androidx.annotation.DrawableRes
     fun iconFor(providerId: ProviderId): Int? =

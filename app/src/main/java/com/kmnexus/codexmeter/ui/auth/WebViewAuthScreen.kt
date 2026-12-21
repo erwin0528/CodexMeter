@@ -120,7 +120,8 @@ fun WebViewAuthScreen(
     modifier: Modifier = Modifier,
     onSaved: () -> Unit = onBack,
 ) {
-    val providerConfig = remember(config.providerId) { ProviderRegistry.configFor(config.providerId) }
+    // 只要名稱：未知的 AI 退回顯示 id，不會因為查不到登記而當掉
+    val providerName = remember(config.providerId) { ProviderRegistry.displayNameFor(config.providerId) }
     val context = LocalContext.current
     var isVerifying by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
@@ -158,7 +159,7 @@ fun WebViewAuthScreen(
     var confirmLogin by remember(config) { mutableStateOf<(() -> Unit)?>(null) }
 
     AuthScaffold(
-        title = providerConfig.displayName,
+        title = providerName,
         onBack = onBack,
         modifier = modifier,
         actions = {
