@@ -185,6 +185,7 @@
     <string name="account_collapse">收起</string>
     <string name="account_rename">重新命名</string>
     <string name="account_relogin">重新登入</string>
+    <string name="account_provider_unavailable">這個版本已經不支援這家 AI，沒辦法登入。原本存的資料不會動。</string>
     <string name="account_delete">刪除</string>
     <string name="account_rename_dialog_title">重新命名帳號</string>
     <string name="account_rename_field_label">帳號名稱</string>

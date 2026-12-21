@@ -1,5 +1,6 @@
 package com.kmnexus.codexmeter.ui.navigation
 
+import android.widget.Toast
 import kotlinx.coroutines.flow.first
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -170,6 +171,7 @@ fun CodexMeterNavHost(
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route ?: CodexMeterRoute.Home.route
 
+    val context = LocalContext.current
     var providerSheetVisible by remember { mutableStateOf(false) }
 
     fun navigateToAddAccount(entryMode: AddAccountEntryMode) {
@@ -187,9 +189,14 @@ fun CodexMeterNavHost(
         }
     }
 
+    fun showProviderUnavailable() {
+        Toast.makeText(context, R.string.account_provider_unavailable, Toast.LENGTH_LONG).show()
+    }
+
     fun navigateBasedOnAuthType(providerId: com.kmnexus.codexmeter.domain.model.ProviderId) {
-        // 查不到這家 AI 的登記（例如已停用）就不導航，避免整個 app 當掉；之後再補提示
-        val config = com.kmnexus.codexmeter.providers.ProviderRegistry.configOrNull(providerId) ?: return
+        // 查不到這家 AI 的登記（例如已停用）就不導航，只跳提示，避免整個 app 當掉
+        val config = com.kmnexus.codexmeter.providers.ProviderRegistry.configOrNull(providerId)
+            ?: return showProviderUnavailable()
         val nextMode = when (config.authKind) {
             com.kmnexus.codexmeter.providers.ProviderAuthKind.OAuthWebView ->
                 AddAccountEntryMode.LoginToCodex
@@ -210,8 +217,9 @@ fun CodexMeterNavHost(
         localAccountId: com.kmnexus.codexmeter.domain.model.LocalAccountId,
         providerAccountId: String?,
     ) {
-        // 查不到這家 AI 的登記（例如已停用）就不導航，避免整個 app 當掉；之後再補提示
-        val config = com.kmnexus.codexmeter.providers.ProviderRegistry.configOrNull(providerId) ?: return
+        // 查不到這家 AI 的登記（例如已停用）就不導航，只跳提示，避免整個 app 當掉
+        val config = com.kmnexus.codexmeter.providers.ProviderRegistry.configOrNull(providerId)
+            ?: return showProviderUnavailable()
         val nextMode = when (config.authKind) {
             com.kmnexus.codexmeter.providers.ProviderAuthKind.OAuthWebView ->
                 AddAccountEntryMode.CodexRelogin(providerAccountId, localAccountId)
