@@ -141,6 +141,7 @@ object ProviderRegistry {
         ),
     )
 
+    /** 找不到會丟例外，只給 id 一定來自 [all] 的地方用；id 可能來自舊資料或導航時改用 [configOrNull]。 */
     fun configFor(providerId: ProviderId): ProviderConfig =
         all.first { it.providerId == providerId }
 
