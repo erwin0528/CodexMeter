@@ -7,7 +7,8 @@
 1. 走路八張的尾巴尖被原圖上緣切平，拿站姿的尾巴尖放大補上。
 2. 走路第 8 張近側前腳的邊缺了描邊，順著輪廓補一條。
 3. 走路畫得比其他姿勢大，用 SCALE 統一成同一隻貓的大小。
-4. 每格 160×160、腳底貼齊格子底部；走路八格共用同一個位置，身體才不會左右抖。
+4. 側躺原圖頭在左邊，左右翻過來，跟其他格一樣頭朝右，躺下時頭尾才不會對調。
+5. 每格 160×160、腳底貼齊格子底部；走路八格共用同一個位置，身體才不會左右抖。
 """
 import sys
 from pathlib import Path
@@ -29,6 +30,8 @@ SCALE = {
     "stand": 1.0, "eat": 0.98, "pet": 1.0, "sit": 1.02, "sleep": 1.05, "crouch": 0.97,
     "air": 1.0, "land": 1.07, "loaf": 0.98, "lie": 0.95, "groom": 0.93,
 }
+# 原圖頭朝左、要左右翻過來的姿勢
+FLIP = {"lie"}
 PAD = 60  # 走路圖上面補的空白，放得下整條尾巴
 
 
@@ -115,6 +118,8 @@ def main(root, outdir):
     frames = {}
     for name in FRAMES:
         im = load(root, name)
+        if name in FLIP:
+            im = im.transpose(Image.FLIP_LEFT_RIGHT)
         if name in WALK:
             if name == "walk_8":
                 im = ink_edge(im, (400, 430, 505, 560))

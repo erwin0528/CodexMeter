@@ -61,18 +61,27 @@ class SpriteFrameTest {
         // 阿蝕的要求：每個動作要分得出來，不能好幾個動作共用一張圖
         val actions = CatActivity.entries - CatActivity.Trot
         assertEquals(actions.size, actions.map { ChubbyFrame.pick(it, 0f, 0f, false) }.toSet().size)
-        // 緬因貓少兩張：伸懶腰借落地、被拎借騰空
+        // 緬因貓少兩張：伸懶腰先用站姿、被拎借騰空
         val borrowed = setOf(CatActivity.Stretch, CatActivity.Dragged)
         val drawn = actions - borrowed
         assertEquals(drawn.size, drawn.map { MaineCoonFrame.pick(it, 0f, 0f, false) }.toSet().size)
     }
 
     @Test
-    fun `petting a resting maine coon shows the happy face`() {
-        listOf(CatActivity.Sit, CatActivity.Loaf, CatActivity.Lie).forEach {
-            assertEquals(MaineCoonFrame.PET, MaineCoonFrame.pick(it, 0f, 0f, true))
+    fun `petting only changes the face of a standing cat`() {
+        // 開心表情畫的都是站姿：坐著、趴著、睡著被摸要維持原本的身形，不能突然站起來
+        assertEquals(MaineCoonFrame.PET, MaineCoonFrame.pick(CatActivity.Stand, 0f, 0f, true))
+        assertEquals(ChubbyFrame.HAPPY, ChubbyFrame.pick(CatActivity.Stand, 0f, 0f, true))
+        (CatActivity.entries - CatActivity.Stand).forEach {
+            assertEquals(MaineCoonFrame.pick(it, 0f, 0f, false), MaineCoonFrame.pick(it, 0f, 0f, true))
+            assertEquals(ChubbyFrame.pick(it, 0f, 0f, false), ChubbyFrame.pick(it, 0f, 0f, true))
         }
-        assertEquals(MaineCoonFrame.SLEEP, MaineCoonFrame.pick(CatActivity.Sleep, 0f, 0f, true))
+    }
+
+    @Test
+    fun `maine coon stretch keeps its hind feet on the ground`() {
+        // 落地那格後腳懸空，伸懶腰停 1.6 秒會像倒立
+        assertEquals(MaineCoonFrame.STAND, MaineCoonFrame.pick(CatActivity.Stretch, 0f, 0f, false))
     }
 
     @Test
@@ -81,8 +90,9 @@ class SpriteFrameTest {
         assertEquals(ChubbyFrame.EAT, ChubbyFrame.pick(CatActivity.Eat, 0f, 0f, false))
         assertEquals(ChubbyFrame.STAND, ChubbyFrame.pick(CatActivity.Stand, 0f, 0f, false))
         assertEquals(ChubbyFrame.SIT, ChubbyFrame.pick(CatActivity.Sit, 0f, 1f, false))
-        assertEquals(ChubbyFrame.HAPPY, ChubbyFrame.pick(CatActivity.Sit, 0f, 5.5f, false))
-        assertEquals(ChubbyFrame.TAP, ChubbyFrame.pick(CatActivity.Sit, 0f, 1f, true))
+        // 站著偶爾笑一下；坐著不笑，因為笑臉那張是站姿
+        assertEquals(ChubbyFrame.HAPPY, ChubbyFrame.pick(CatActivity.Stand, 0f, 5.5f, false))
+        assertEquals(ChubbyFrame.SIT, ChubbyFrame.pick(CatActivity.Sit, 0f, 5.5f, false))
     }
 
     @Test
