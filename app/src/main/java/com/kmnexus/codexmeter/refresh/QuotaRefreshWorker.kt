@@ -21,9 +21,15 @@ class QuotaRefreshWorker(
     workerParameters: WorkerParameters,
 ) : CoroutineWorker(appContext, workerParameters) {
     override suspend fun doWork(): Result {
-        return when (QuotaRefreshWorkerOutcome.fromDependencies(applicationContext as? QuotaRefreshDependenciesProvider)) {
+        val dependencies = applicationContext as? QuotaRefreshDependenciesProvider
+        val isWidgetTick = inputData.getBoolean(WidgetRefreshTick.INPUT_KEY, false)
+        if (isWidgetTick && dependencies?.isWidgetTickDue() == false) return Result.success()
+        return when (QuotaRefreshWorkerOutcome.fromDependencies(dependencies)) {
             QuotaRefreshWorkerOutcome.Success -> Result.success()
-            QuotaRefreshWorkerOutcome.Retry -> Result.retry()
+            // 重試的等待時間每次加倍，最長 5 小時。一直重試會讓自動更新越來越慢，
+            // 所以試幾次就收手，回到原本的固定間隔。
+            QuotaRefreshWorkerOutcome.Retry ->
+                if (QuotaRefreshWorkerOutcome.canRetry(runAttemptCount)) Result.retry() else Result.success()
             QuotaRefreshWorkerOutcome.Failure -> Result.failure()
         }
     }
@@ -36,6 +42,9 @@ interface QuotaRefreshDependenciesProvider {
         get() = ExchangeRateRefresher { }
 
     suspend fun activeQuotaRefreshAccounts(): List<ProviderAccount>
+
+    /** 小工具的備援刷新該不該真的跑，見 [WidgetRefreshTick]。 */
+    suspend fun isWidgetTickDue(): Boolean = true
 }
 
 enum class QuotaRefreshWorkerOutcome {
@@ -44,6 +53,11 @@ enum class QuotaRefreshWorkerOutcome {
     Failure;
 
     companion object {
+        private const val MAX_RETRIES = 2
+
+        /** [runAttemptCount] 從 0 開始：第一次跑是 0。 */
+        fun canRetry(runAttemptCount: Int): Boolean = runAttemptCount < MAX_RETRIES
+
         suspend fun fromDependencies(provider: QuotaRefreshDependenciesProvider?): QuotaRefreshWorkerOutcome {
             val dependencies = provider ?: return Failure
             val results = MultiAccountRefreshRunner(
@@ -54,6 +68,8 @@ enum class QuotaRefreshWorkerOutcome {
                 trigger = RefreshTrigger.Periodic,
             )
             return when {
+                // 有任何一家抓到就算這輪完成；壞掉的那家等下一輪，不拖累其他家的更新節奏。
+                results.any { it is RefreshResult.Success } -> Success
                 results.any { it.isRetryableFailure() } -> Retry
                 results.any { it is RefreshResult.Failure } -> Failure
                 else -> Success

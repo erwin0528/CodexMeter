@@ -833,6 +833,9 @@ Rules:
 - Account-status eligibility is decided by the account-selection layer (`CurrentQuotaRefreshAccountStore`: `activeAccounts` for background, `manuallyRefreshableAccounts` for manual); `MultiAccountRefreshRunner` refreshes exactly the accounts it is handed.
 - Token refresh serialized per account.
 - WorkManager uses unique work.
+- App start only enqueues missing periodic work (KEEP); it never updates existing work, which would cancel the run that woke the process.
+- A run counts as done when any account succeeds; when all fail it retries at most twice, then returns to the fixed interval.
+- Widget `onUpdate` (system-driven, every 30 minutes) enqueues a backup refresh that only runs when data is older than the chosen interval and refresh is not manual-only.
 - Background refresh interval should respect Android WorkManager limits; target around 15 minutes, not real-time.
 - Workers write refresh attempts and snapshots; notification orchestration happens through `NotificationOrchestrator`, not directly in provider/network code.
 

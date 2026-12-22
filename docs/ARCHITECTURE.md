@@ -786,6 +786,10 @@ MVP 使用 WorkManager，不做 Foreground Service。
 
 - 周期任务：`quota_periodic_refresh`，约 15 分钟。
 - 一次性任务：`quota_refresh_once`。
+- 小工具备援任务：`widget_tick_refresh`。系统每 30 分钟触发小工具 `onUpdate`（`updatePeriodMillis`），资料已超过设定间隔才刷新；「仅手动」时不刷新。
+
+App 启动只补排缺少的周期任务（KEEP），不更新既有任务，否则会取消正要执行的那一次。
+任一账号成功即视为本轮完成；全部失败时最多重试 2 次，然后回到固定间隔，避免指数退避拖慢所有账号。
 
 周期任务刷新所有 Active 账号，并使用有界并发避免账号过多时堆积。
 

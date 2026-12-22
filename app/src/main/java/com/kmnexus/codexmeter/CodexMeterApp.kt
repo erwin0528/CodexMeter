@@ -40,6 +40,7 @@ import com.kmnexus.codexmeter.ui.home.HomeCurrentQuotaStateLoader
 import com.kmnexus.codexmeter.ui.home.HomeRefreshUseCase
 import com.kmnexus.codexmeter.ui.home.HomeTrendHistoryLoader
 import com.kmnexus.codexmeter.refresh.RefreshWorkScheduler
+import com.kmnexus.codexmeter.refresh.WidgetRefreshTick
 import com.kmnexus.codexmeter.app.NotificationWindowChoicesLoader
 import com.kmnexus.codexmeter.ui.account.AccountQuotaAlertEvaluationRequester
 import com.kmnexus.codexmeter.ui.settings.SettingsBackgroundRefreshStatusReader
@@ -47,6 +48,7 @@ import com.kmnexus.codexmeter.ui.settings.SettingsDiagnosticsReader
 import com.kmnexus.codexmeter.update.UpdateCheckDependenciesProvider
 import com.kmnexus.codexmeter.update.UpdateCheckWorkScheduler
 import com.kmnexus.codexmeter.widget.WidgetQuotaStateLoader
+import java.time.Instant
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -197,12 +199,8 @@ class CodexMeterApp :
         // 長按桌面圖示的捷徑（新增帳號、看全部帳號）
         com.kmnexus.codexmeter.app.LauncherShortcuts.publish(this)
         val scheduler = RefreshWorkScheduler.from(this)
-        registerRefreshWork(scheduler)
         applicationScope.launch {
-            val minutes = runCatching {
-                appContainer.notificationPreferences.notificationPreferences().backgroundRefreshIntervalMinutes
-            }.getOrDefault(DEFAULT_REFRESH_INTERVAL_MINUTES)
-            scheduler.applyIntervalMinutes(minutes)
+            registerRefreshWork(scheduler, refreshIntervalMinutes())
         }
         val updateScheduler = UpdateCheckWorkScheduler.from(this)
         applicationScope.launch {
@@ -228,9 +226,21 @@ class CodexMeterApp :
     override suspend fun activeQuotaRefreshAccounts(): List<ProviderAccount> =
         appContainer.activeQuotaRefreshAccounts()
 
+    override suspend fun isWidgetTickDue(): Boolean =
+        WidgetRefreshTick.isDue(
+            intervalMinutes = refreshIntervalMinutes(),
+            newestFetchedAt = widgetOverviewLoader.loadOverview().mapNotNull { it.updatedAt }.maxOrNull(),
+            now = Instant.now(),
+        )
+
+    private suspend fun refreshIntervalMinutes(): Int =
+        runCatching {
+            appContainer.notificationPreferences.notificationPreferences().backgroundRefreshIntervalMinutes
+        }.getOrDefault(DEFAULT_REFRESH_INTERVAL_MINUTES)
+
     companion object {
-        fun registerRefreshWork(scheduler: RefreshWorkScheduler) {
-            scheduler.schedulePeriodicRefresh()
+        fun registerRefreshWork(scheduler: RefreshWorkScheduler, intervalMinutes: Int) {
+            scheduler.ensureScheduled(intervalMinutes)
         }
     }
 }

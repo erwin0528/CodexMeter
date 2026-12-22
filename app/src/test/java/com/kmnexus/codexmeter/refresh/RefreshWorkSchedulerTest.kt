@@ -23,10 +23,9 @@ class RefreshWorkSchedulerTest {
         val enqueuer = RecordingRefreshWorkEnqueuer()
         val scheduler = RefreshWorkScheduler(enqueuer)
 
-        val plan = scheduler.schedulePeriodicRefresh()
+        scheduler.applyIntervalMinutes(15)
 
-        assertEquals("quota_periodic_refresh", plan.uniqueWorkName)
-        assertEquals(listOf(plan), enqueuer.enqueuedPlans)
+        assertEquals("quota_periodic_refresh", enqueuer.enqueuedPlans.single().uniqueWorkName)
     }
 
     @Test
@@ -49,9 +48,22 @@ class RefreshWorkSchedulerTest {
         val enqueuer = RecordingRefreshWorkEnqueuer()
         val scheduler = RefreshWorkScheduler(enqueuer)
 
-        CodexMeterApp.registerRefreshWork(scheduler)
+        CodexMeterApp.registerRefreshWork(scheduler, intervalMinutes = 15)
 
-        assertEquals(listOf(RefreshWorkScheduler.periodicRefreshPlan()), enqueuer.enqueuedPlans)
+        assertEquals(listOf(RefreshWorkScheduler.periodicRefreshPlan()), enqueuer.enqueuedIfMissingPlans)
+    }
+
+    @Test
+    fun `application start never replaces work that may be about to run`() {
+        val enqueuer = RecordingRefreshWorkEnqueuer()
+        val scheduler = RefreshWorkScheduler(enqueuer)
+
+        scheduler.ensureScheduled(30)
+        assertEquals(emptyList<RefreshWorkPlan>(), enqueuer.enqueuedPlans)
+        assertEquals(Duration.ofMinutes(30), enqueuer.enqueuedIfMissingPlans.single().repeatInterval)
+
+        scheduler.ensureScheduled(0)
+        assertEquals(listOf(RefreshWorkScheduler.UNIQUE_PERIODIC_WORK_NAME), enqueuer.cancelledNames)
     }
 
     @Test
@@ -125,10 +137,15 @@ class RefreshWorkSchedulerTest {
 
     private class RecordingRefreshWorkEnqueuer : RefreshWorkEnqueuer {
         val enqueuedPlans = mutableListOf<RefreshWorkPlan>()
+        val enqueuedIfMissingPlans = mutableListOf<RefreshWorkPlan>()
         val cancelledNames = mutableListOf<String>()
 
         override fun enqueue(plan: RefreshWorkPlan) {
             enqueuedPlans += plan
+        }
+
+        override fun enqueueIfMissing(plan: RefreshWorkPlan) {
+            enqueuedIfMissingPlans += plan
         }
 
         override fun cancel(uniqueWorkName: String) {

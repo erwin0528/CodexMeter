@@ -1,5 +1,6 @@
 package com.kmnexus.codexmeter.widget.overview
 
+import android.appwidget.AppWidgetManager
 import android.content.Context
 import androidx.glance.GlanceId
 import androidx.glance.action.ActionParameters
@@ -17,18 +18,31 @@ import com.kmnexus.codexmeter.domain.cat.canBeFedFromWidget
 import com.kmnexus.codexmeter.domain.cat.fedFromWidget
 import com.kmnexus.codexmeter.domain.quota.CurrentQuotaState
 import com.kmnexus.codexmeter.refresh.CurrentQuotaStatePublisher
+import com.kmnexus.codexmeter.refresh.PerAccountQuotaEffectPublisher
 import com.kmnexus.codexmeter.refresh.QuotaRefreshWorker
+import com.kmnexus.codexmeter.refresh.WidgetRefreshTick
 
 class CodexMeterOverviewWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = CodexMeterOverviewWidget()
+
+    // 系統定期叫小工具更新時（約 30 分鐘），順便檢查額度要不要重抓
+    override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
+        super.onUpdate(context, appWidgetManager, appWidgetIds)
+        WidgetRefreshTick.enqueue(context)
+    }
 }
 
 /**
  * 任何帳號刷新完成後都會呼叫這裡：重寫每個總覽小工具的快照再重繪。
  * 沒有放總覽小工具時 getGlanceIds 是空的，幾乎沒有成本。
  */
-class OverviewWidgetPublisher(context: Context) : CurrentQuotaStatePublisher {
+class OverviewWidgetPublisher(context: Context) :
+    CurrentQuotaStatePublisher,
+    PerAccountQuotaEffectPublisher {
     private val appContext = context.applicationContext
+
+    // publish 只有「目前選取的帳號」刷新完才會被叫到；總覽列的是所有帳號，所以每個帳號刷新完都要重畫。
+    override suspend fun publishAccountEffects(state: CurrentQuotaState) = publish(state)
 
     override suspend fun publish(state: CurrentQuotaState) {
         val widget = CodexMeterOverviewWidget()

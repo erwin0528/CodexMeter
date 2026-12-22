@@ -18,16 +18,25 @@ data class RefreshWorkPlan(
 interface RefreshWorkEnqueuer {
     fun enqueue(plan: RefreshWorkPlan)
 
+    /** 已經排好就不動它，沒有才排。 */
+    fun enqueueIfMissing(plan: RefreshWorkPlan)
+
     fun cancel(uniqueWorkName: String)
 }
 
 class RefreshWorkScheduler(
     private val enqueuer: RefreshWorkEnqueuer,
 ) {
-    fun schedulePeriodicRefresh(): RefreshWorkPlan {
-        val plan = periodicRefreshPlan()
-        enqueuer.enqueue(plan)
-        return plan
+    /**
+     * App 啟動時用。背景刷新叫醒 App 時也會走到這裡，這時若用「更新」重排，
+     * WorkManager 會先取消正要執行的那一次，所以已經排好就不要動。
+     */
+    fun ensureScheduled(intervalMinutes: Int) {
+        if (intervalMinutes <= 0) {
+            enqueuer.cancel(UNIQUE_PERIODIC_WORK_NAME)
+        } else {
+            enqueuer.enqueueIfMissing(planForMinutes(intervalMinutes))
+        }
     }
 
     // WorkManager floors periodic work at 15 minutes.
@@ -69,7 +78,11 @@ class RefreshWorkScheduler(
 private class WorkManagerRefreshWorkEnqueuer(
     private val workManager: WorkManager,
 ) : RefreshWorkEnqueuer {
-    override fun enqueue(plan: RefreshWorkPlan) {
+    override fun enqueue(plan: RefreshWorkPlan) = enqueue(plan, ExistingPeriodicWorkPolicy.UPDATE)
+
+    override fun enqueueIfMissing(plan: RefreshWorkPlan) = enqueue(plan, ExistingPeriodicWorkPolicy.KEEP)
+
+    private fun enqueue(plan: RefreshWorkPlan, policy: ExistingPeriodicWorkPolicy) {
         val request = PeriodicWorkRequestBuilder<QuotaRefreshWorker>(
             plan.repeatInterval.toMillis(),
             TimeUnit.MILLISECONDS,
@@ -87,7 +100,7 @@ private class WorkManagerRefreshWorkEnqueuer(
 
         workManager.enqueueUniquePeriodicWork(
             plan.uniqueWorkName,
-            ExistingPeriodicWorkPolicy.UPDATE,
+            policy,
             request,
         )
     }

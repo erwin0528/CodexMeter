@@ -113,6 +113,19 @@ class OverviewRowTest {
     }
 
     @Test
+    fun `header time uses the oldest shown row and ignores accounts waiting for sign in`() {
+        val row = state().toOverviewRow()!!
+        val rows = listOf(
+            row.copy(status = WidgetQuotaStatus.Fresh, updatedAtEpochMillis = 300L),
+            row.copy(status = WidgetQuotaStatus.Fresh, updatedAtEpochMillis = 200L),
+            row.copy(status = WidgetQuotaStatus.AuthRequired, updatedAtEpochMillis = 100L),
+        )
+
+        assertEquals(200L, rows.oldestUpdatedAt())
+        assertNull(emptyList<OverviewRow>().oldestUpdatedAt())
+    }
+
+    @Test
     fun `same local day check uses the device zone`() {
         val taipei = ZoneId.of("Asia/Taipei")
         val now = Instant.parse("2026-11-17T09:00:00Z") // 台北 17:00
