@@ -29,14 +29,16 @@ class SpriteFrameTest {
     }
 
     @Test
-    fun `chubby cat maps every activity to one of its 12 frames`() {
+    fun `drawn cats never pick a frame outside their sheet`() {
         val rnd = Random(5)
         val weird = floatArrayOf(Float.NaN, Float.POSITIVE_INFINITY, Float.NEGATIVE_INFINITY, -5.3f, 0f, 1e9f)
         repeat(20_000) {
             val t = if (rnd.nextInt(10) == 0) weird[rnd.nextInt(weird.size)] else rnd.nextFloat() * 1_000f
             val stride = if (rnd.nextInt(10) == 0) weird[rnd.nextInt(weird.size)] else rnd.nextFloat() * 3f
-            val frame = ChubbyFrame.pick(CatActivity.entries.random(rnd), stride, t, rnd.nextBoolean())
-            assertTrue("frame $frame", frame in 0 until ChubbyFrame.COUNT)
+            val activity = CatActivity.entries.random(rnd)
+            val purring = rnd.nextBoolean()
+            assertTrue(ChubbyFrame.pick(activity, stride, t, purring) in 0 until ChubbyFrame.COUNT)
+            assertTrue(MaineCoonFrame.pick(activity, stride, t, purring) in 0 until MaineCoonFrame.COUNT)
         }
     }
 
@@ -49,19 +51,28 @@ class SpriteFrameTest {
     }
 
     @Test
-    fun `chubby walk never uses the low crouch and leap frames`() {
-        val jumpOnly = setOf(ChubbyFrame.CROUCH, ChubbyFrame.LEAP)
-        val walking = (0 until 100).map { ChubbyFrame.pick(CatActivity.Walk, it / 100f, 0f, false) }.toSet()
-        assertTrue("walk used $walking", walking.none { it in jumpOnly })
+    fun `maine coon walk goes through all eight frames in order`() {
+        val frames = (0 until 8).map { MaineCoonFrame.pick(CatActivity.Walk, it / 8f + 0.01f, 0f, false) }
+        assertEquals((0 until 8).toList(), frames)
     }
 
     @Test
-    fun `chubby jump keeps one frame from take off to landing`() {
-        // 整隻貼地的 CROUCH 只要混進跳躍，看起來就像被壓扁
-        listOf(CatActivity.Crouch, CatActivity.Air, CatActivity.Land).forEach {
-            assertEquals(ChubbyFrame.LEAP, ChubbyFrame.pick(it, 0f, 0f, false))
+    fun `every action looks different`() {
+        // 阿蝕的要求：每個動作要分得出來，不能好幾個動作共用一張圖
+        val actions = CatActivity.entries - CatActivity.Trot
+        assertEquals(actions.size, actions.map { ChubbyFrame.pick(it, 0f, 0f, false) }.toSet().size)
+        // 緬因貓少兩張：伸懶腰借落地、被拎借騰空
+        val borrowed = setOf(CatActivity.Stretch, CatActivity.Dragged)
+        val drawn = actions - borrowed
+        assertEquals(drawn.size, drawn.map { MaineCoonFrame.pick(it, 0f, 0f, false) }.toSet().size)
+    }
+
+    @Test
+    fun `petting a resting maine coon shows the happy face`() {
+        listOf(CatActivity.Sit, CatActivity.Loaf, CatActivity.Lie).forEach {
+            assertEquals(MaineCoonFrame.PET, MaineCoonFrame.pick(it, 0f, 0f, true))
         }
-        assertEquals(ChubbyFrame.CROUCH, ChubbyFrame.pick(CatActivity.Stretch, 0f, 0f, false))
+        assertEquals(MaineCoonFrame.SLEEP, MaineCoonFrame.pick(CatActivity.Sleep, 0f, 0f, true))
     }
 
     @Test
@@ -79,13 +90,15 @@ class SpriteFrameTest {
         assertEquals(SpriteSheet.CHUBBY_ORANGE, spriteSheetFor(CatStyle.CHUBBY, black = false, dark = true))
         assertEquals(SpriteSheet.CHUBBY_BLACK, spriteSheetFor(CatStyle.CHUBBY, black = true, dark = false))
         assertEquals(SpriteSheet.CHUBBY_OUTLINE_DARK, spriteSheetFor(CatStyle.CHUBBY, black = true, dark = true))
+        assertEquals(SpriteSheet.MAINE_COON_BROWN, spriteSheetFor(CatStyle.MAINE_COON, black = false, dark = true))
+        assertEquals(SpriteSheet.MAINE_COON_SILVER, spriteSheetFor(CatStyle.MAINE_COON, black = true, dark = true))
         assertEquals(null, spriteSheetFor(CatStyle.ROUND, black = false, dark = false))
         assertEquals(CatStyle.CHUBBY, CatStyle.fromStorage("chubby"))
     }
 
     @Test
     fun `alt poses only replace still poses of the chubby sheet`() {
-        assertEquals(12, ChubbyFrame.alt(ChubbyFrame.STAND))
+        assertEquals(ChubbyFrame.COUNT, ChubbyFrame.alt(ChubbyFrame.STAND))
         assertEquals(ChubbyFrame.COUNT_WITH_ALT - 1, ChubbyFrame.alt(ChubbyFrame.TAP))
         // 走路格沒有備用版
         (0 until ChubbyFrame.WALK_FRAMES).forEach { assertEquals(it, ChubbyFrame.alt(it)) }

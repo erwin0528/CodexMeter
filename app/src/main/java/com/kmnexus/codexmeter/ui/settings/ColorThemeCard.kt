@@ -80,6 +80,7 @@ internal fun ColorThemeCard(style: SettingsColorStyle, onChanged: (SettingsColor
                 options = listOf(
                     CatStyle.ROUND to R.string.settings_cat_style_real,
                     CatStyle.CHUBBY to R.string.settings_cat_style_chubby,
+                    CatStyle.MAINE_COON to R.string.settings_cat_style_maine_coon,
                     CatStyle.CLASSIC to R.string.settings_cat_style_classic,
                 ),
                 selected = style.catStyle,

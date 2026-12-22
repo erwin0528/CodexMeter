@@ -651,6 +651,7 @@
     <!-- 陽台小舖（虛擬小魚乾買擺飾） -->
     <!-- 胖胖貓畫風（Gemini 第二套側面貓） -->
     <string name="settings_cat_style_chubby">Chubby cat</string>
+    <string name="settings_cat_style_maine_coon">Maine Coon</string>
     <string name="cat_shop_title">Balcony shop</string>
     <string name="cat_shop_open">Balcony shop · %1$d dried fish</string>
     <string name="cat_shop_balance">You have %1$d dried fish</string>
