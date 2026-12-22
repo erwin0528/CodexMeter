@@ -1,8 +1,9 @@
 """把 Gemini 第二套「圓滾側身貓」單張透明圖整理成 App 用的 1 列 12 格套圖。
 
-用法：python3 -I tools/cutchubby.py art/gemini/chubby <輸出資料夾>
+用法：python3 -I tools/cutchubby.py art/gemini/chubby art/muse/chubby <輸出資料夾>
 輸出：cat_chubby_orange.webp、cat_chubby_black.webp、cat_chubby_outline_dark.webp
-（深色線稿貓多 6 格備用姿勢 alt_*，排在第 12～17 格，共 18 格）
+第 0～11 格是 Gemini 的圖，第 12～18 格是 Muse 補畫的七個動作（MUSE_POSES）。
+（深色線稿貓多 6 格備用姿勢 alt_*，排在第 19～24 格，共 25 格）
 
 第 0～3 格是走路，第 4 格蹲低、第 5 格拉長（起跳、飛撲用）：Gemini 給的六格走路裡有兩格是
 壓低身體、尾巴甩平的，混在走路裡會一直上下彈，所以抽出來給跳躍用，見 WALK_ORDER。
@@ -10,9 +11,10 @@
 處理：
 1. 去掉貼在圖邊的小碎塊（隔壁那隻貓的尾巴尖）。
 2. 把夾在腿縫、尾巴圈裡的白色背景洞挖掉（Gemini 去背只去外圈）。
-3. 走路第 5 張原圖的尾巴尖被切平，拿同一隻貓第 0 張的尾巴補上。
+3. 走路第 5 張、低頭吃的原圖尾巴尖被切平，拿同一隻貓第 0 張的尾巴補上。
 4. 三種顏色用同一個縮放比例，每格 160×160，腳底貼齊格子底部；
    水平用「身體重心」對齊格子中線，走路六格換來換去身體不會左右跳。
+5. Muse 的七格只有橘貓、黑貓；線稿版由 glow_lines 從橘貓那張的描邊轉出來，線才會一樣粗。
 """
 import sys
 from pathlib import Path
@@ -32,10 +34,17 @@ WALK_ORDER = {
     "black_flow": [0, 2, 3, 5, 4, 1],
     "outline_dark": [0, 1, 3, 5, 4, 2],
 }
-# 只有深色線稿貓有備用姿勢（站、吃、吃飽、坐、睡、被摸各一張），接在原本 12 格後面
+# Muse 補畫的動作，以及要縮到原圖幾倍才跟站姿同一隻貓（以身體面積抓的，原圖是 800×640）
+MUSE_POSES = {
+    "crouch": 0.216, "air": 0.225, "land": 0.22, "loaf": 0.23, "lie": 0.25, "groom": 0.219, "held": 0.255,
+}
+# 只有深色線稿貓有備用姿勢（站、吃、吃飽、坐、睡、被摸各一張），接在最後面
 ALT_FRAMES = ["alt_" + n for n in POSES]
 # 尾巴被切掉的圖：(從第 0 張的哪一列, 接到這張的哪一列)，兩列都在尾巴最細、最靠左的地方
-TAIL_FIX = {("orange", "walk_5"): (72, 68), ("black_flow", "walk_5"): (72, 66)}
+TAIL_FIX = {
+    ("orange", "walk_5"): (72, 68), ("black_flow", "walk_5"): (72, 66),
+    ("orange", "eat_bowl"): (75, 80), ("black_flow", "eat_bowl"): (71, 76),
+}
 VARIANTS = {"orange": "orange", "black_flow": "black", "outline_dark": "outline_dark"}
 WITH_ALT = {"outline_dark"}
 
@@ -74,6 +83,45 @@ def punch_white_holes(a):
         fade = np.clip((255 - mn[ring]) / 65.0, 0, 1)
         out[ring, 3] = (out[ring, 3] * fade).astype(np.uint8)
     return out
+
+
+def glow_lines(orange):
+    """深色線稿版：把橘貓的深棕描邊換成亮線，外圍加一圈深青藍，眼睛塗亮。傳入、傳回都是格子大小的 4 倍圖。"""
+    a = np.asarray(orange).astype(float)
+    solid = a[..., 3] / 255
+    lum = a[..., :3] @ np.array([0.299, 0.587, 0.114])
+    # 毛色亮度約 160，描邊約 40～90
+    ink = np.clip((108 - lum) / 40, 0, 1) * solid
+    # 眼睛是一大塊深色，不是線：侵蝕之後還留著的就是
+    core = ndimage.binary_erosion(ink > 0.5, iterations=5)
+    eye = ndimage.binary_dilation(core, iterations=7) & (solid > 0.5)
+    line = np.where(eye, 0, ink)
+    line = np.clip(ndimage.gaussian_filter(line, 1.0) * 1.15, 0, 1)
+    iris = ndimage.gaussian_filter(eye.astype(float), 1.0)
+    pupil = ndimage.gaussian_filter(ndimage.binary_erosion(eye, iterations=6).astype(float), 1.0)
+    light = np.maximum(line, iris * (1 - 0.75 * np.clip(pupil * 1.4, 0, 1)))
+    halo = np.clip(ndimage.gaussian_filter(np.maximum(line, iris), 4) * 1.6, 0, 0.75)
+    alpha = np.maximum(light, halo)
+    bright, dim = np.array([215, 239, 248.0]), np.array([70, 93, 107.0])
+    rgb = dim + (bright - dim) * light[..., None]
+    return Image.fromarray(np.dstack([rgb, alpha * 255]).clip(0, 255).astype(np.uint8))
+
+
+def muse_cell(root, color, name):
+    """Muse 的一格：縮到跟站姿同大小，腳底貼齊、重心對中線；尾巴太長對不到中間就貼邊。"""
+    big = 4
+    glow = color == "outline_dark"
+    im = Image.open(Path(root) / f"{'orange' if glow else color}_{name}.png").convert("RGBA")
+    cx, l, r, t, b = extent(np.asarray(im))
+    k = MUSE_POSES[name] * big
+    crop = im.crop((l, t, r, b)).resize((round((r - l) * k), round((b - t) * k)), Image.LANCZOS)
+    side = CELL * big
+    x = min(max(round(side / 2 - (cx - l) * k), MARGIN * big), side - MARGIN * big - crop.width)
+    if x < 0 or crop.height > side - MARGIN * big:
+        raise SystemExit(f"{name} 縮放後塞不進 {CELL}×{CELL}")
+    cell = Image.new("RGBA", (side, side))
+    cell.alpha_composite(crop, (x, side - MARGIN * big - crop.height))
+    return (glow_lines(cell) if glow else cell).resize((CELL, CELL), Image.LANCZOS)
 
 
 def frames_of(variant):
@@ -119,7 +167,7 @@ def extent(a):
     return cx, xs.min(), xs.max() + 1, ys.min(), ys.max() + 1
 
 
-def main(root, outdir):
+def main(root, muse, outdir):
     frames = {v: [load(root, v, n) for n in frames_of(v)] for v in VARIANTS}
     # 三種顏色共用一個縮放比例：找最寬（以重心為中線）和最高的那格，剛好塞進格子。
     # 只用原本 12 格算，加了備用姿勢也不會改到已經在用的套圖；備用姿勢塞不下就直接報錯。
@@ -131,7 +179,10 @@ def main(root, outdir):
     scale = 1.0 / need
     Path(outdir).mkdir(parents=True, exist_ok=True)
     for variant, arrs in frames.items():
-        sheet = Image.new("RGBA", (CELL * len(arrs), CELL), (0, 0, 0, 0))
+        base = len(WALK_ORDER[variant]) + len(POSES)
+        sheet = Image.new("RGBA", (CELL * (len(arrs) + len(MUSE_POSES)), CELL), (0, 0, 0, 0))
+        for i, pose in enumerate(MUSE_POSES):
+            sheet.alpha_composite(muse_cell(muse, VARIANTS[variant], pose), ((base + i) * CELL, 0))
         for i, a in enumerate(arrs):
             cx, l, r, t, b = extent(a)
             fits = 2 * max(cx - l, r - cx) * scale <= CELL - 2 * MARGIN + 1 and (b - t) * scale <= CELL - MARGIN + 1
@@ -141,7 +192,8 @@ def main(root, outdir):
             w = max(1, round((r - l) * scale))
             h = max(1, round((b - t) * scale))
             crop = crop.resize((w, h), Image.LANCZOS)
-            x = i * CELL + round(CELL / 2 - (cx - l) * scale)
+            slot = i if i < base else i + len(MUSE_POSES)  # 備用姿勢排在 Muse 的格子後面
+            x = slot * CELL + round(CELL / 2 - (cx - l) * scale)
             y = CELL - MARGIN - h
             sheet.alpha_composite(crop, (x, y))
         name = f"cat_chubby_{VARIANTS[variant]}.webp"
@@ -150,6 +202,6 @@ def main(root, outdir):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 3:
+    if len(sys.argv) != 4:
         raise SystemExit(__doc__)
-    main(sys.argv[1], sys.argv[2])
+    main(sys.argv[1], sys.argv[2], sys.argv[3])

@@ -38,7 +38,7 @@ internal fun spriteSquash(activity: CatActivity, breath: Float): ScaleFactor = w
  * 套圖貓的蹲低、落地已經畫在圖裡，外層不再壓一次，只保留走天花板的上下翻。
  */
 internal fun CatStyle.outerScaleY(poseScaleY: Float): Float = when (this) {
-    CatStyle.CHUBBY -> sign(poseScaleY)
+    CatStyle.CHUBBY, CatStyle.MAINE_COON -> sign(poseScaleY)
     CatStyle.ROUND, CatStyle.CLASSIC -> poseScaleY
 }
 

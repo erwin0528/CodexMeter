@@ -651,6 +651,7 @@
     <!-- 陽台小舖（虛擬小魚乾買擺飾） -->
     <!-- 胖胖貓畫風（Gemini 第二套側面貓） -->
     <string name="settings_cat_style_chubby">胖胖貓</string>
+    <string name="settings_cat_style_maine_coon">緬因貓</string>
     <string name="cat_shop_title">陽台小舖</string>
     <string name="cat_shop_open">陽台小舖・小魚乾 %1$d</string>
     <string name="cat_shop_balance">小魚乾 %1$d</string>

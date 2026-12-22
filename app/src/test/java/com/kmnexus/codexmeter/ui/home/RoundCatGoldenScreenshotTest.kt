@@ -17,10 +17,10 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** 麻糬圓貓、胖胖貓的每個動作排成一張圖（橘貓、黑貓淺色底、黑貓深色底）：改畫法之後一眼看出哪個歪掉。 */
+/** 麻糬圓貓、胖胖貓、緬因貓的每個動作排成一張圖（橘貓、黑貓淺色底、黑貓深色底）：改畫法之後一眼看出哪個歪掉。 */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-// 兩種畫風各三排、一排 70dp，共 420dp：畫面要比這高，不然最後一排會被切掉
+// 三種畫風各三排、一排 70dp，共 630dp：畫面要比這高，不然最後一排會被切掉
 @Config(sdk = [35], qualifiers = "w1000dp-h800dp")
 class RoundCatGoldenScreenshotTest {
     @Test
@@ -34,6 +34,9 @@ class RoundCatGoldenScreenshotTest {
                                     Triple(CatStyle.CHUBBY, false, false),
                                     Triple(CatStyle.CHUBBY, true, false),
                                     Triple(CatStyle.CHUBBY, true, true),
+                                    Triple(CatStyle.MAINE_COON, false, false),
+                                    Triple(CatStyle.MAINE_COON, true, false),
+                                    Triple(CatStyle.MAINE_COON, true, true),
                 ).forEach { (style, black, dark) ->
                     Row(modifier = Modifier.background(if (dark) Color(0xFF111827) else Color(0xFFF4F7FB))) {
                         CatActivity.entries.forEach { activity ->

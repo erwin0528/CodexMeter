@@ -18,15 +18,16 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import com.kmnexus.codexmeter.R
 import com.kmnexus.codexmeter.domain.cat.CatActivity
-import kotlin.math.floor
 import kotlin.math.roundToInt
 
 /** 用套圖畫的貓：每張套圖是一列、每格 160×160、底部對齊，依動作挑格子。 */
 internal enum class SpriteSheet(val res: Int, val frames: SpriteFrames, val altPoses: Boolean = false) {
     CHUBBY_ORANGE(R.drawable.cat_chubby_orange, ChubbyFrame),
     CHUBBY_BLACK(R.drawable.cat_chubby_black, ChubbyFrame),
-    // 深色線稿貓的套圖多 6 格備用姿勢（第 12～17 格），每次停下來隨機挑一組
+    // 深色線稿貓的套圖多 6 格備用姿勢（第 19～24 格），每次停下來隨機挑一組
     CHUBBY_OUTLINE_DARK(R.drawable.cat_chubby_outline_dark, ChubbyFrame, altPoses = true),
+    MAINE_COON_BROWN(R.drawable.cat_mainecoon_brown, MaineCoonFrame),
+    MAINE_COON_SILVER(R.drawable.cat_mainecoon_silver, MaineCoonFrame),
 }
 
 /** 一套貓圖怎麼依動作挑格子：每格都是 [cell]×[cell] 的正方形，排成一列。 */
@@ -41,70 +42,6 @@ internal interface SpriteFrames {
 
     /** 有備用姿勢的套圖：把 [pick] 挑到的格子換成備用那格；沒有備用的格子原樣回傳。 */
     fun alt(index: Int): Int = index
-}
-
-/**
- * 胖胖貓：阿蝕用 Gemini 畫的第二套貓（胖橘貓、炭黑貓、深色模式發光線稿貓），純側面。
- * 一列 12 格、每格 160×160、腳底貼齊底部（tools/cutchubby.py 從 art/gemini/chubby 產生）：
- * 0～3 是走路循環，4 貼地伸長（伸懶腰用）、5 身體拉長（起跳、空中、落地用），6 站、7 低頭吃、8 吃飽瞇眼、9 側坐、10 蜷著睡、11 被摸開心。
- */
-internal object ChubbyFrame : SpriteFrames {
-    const val WALK_FIRST = 0
-    const val WALK_FRAMES = 4
-    const val STAND = 6
-    const val EAT = 7
-    const val HAPPY = 8
-    const val SIT = 9
-    const val SLEEP = 10
-    const val TAP = 11
-    const val CELL = 160
-    const val COUNT = 12
-
-    /** 有備用姿勢的套圖總格數：原本 12 格＋站、吃、吃飽、坐、睡、被摸的備用版。 */
-    const val COUNT_WITH_ALT = 18
-    private const val ALT_SHIFT = COUNT_WITH_ALT - COUNT
-    override val cell: Int get() = CELL
-
-    // 一輪跨兩步、共約 44dp，跟圖上腳張開的寬度對得起來
-    override val strideRate: Float get() = STRIDE_RATE
-
-    // 走路和跳躍的格子沒有備用版（換了腳步會亂），只換停下來的姿勢
-    override fun alt(index: Int): Int = if (index in STAND..TAP) index + ALT_SHIFT else index
-
-    // 壓低身體、尾巴甩平的兩格：混在走路裡會上下彈，走路不用。
-    // 跳躍從頭到尾都用 LEAP：CROUCH 整隻貼地，起跳落地各閃一下看起來像被壓扁，只留給伸懶腰
-    const val CROUCH = 4
-    const val LEAP = 5
-
-    override fun pick(activity: CatActivity, stride: Float, t: Float, purring: Boolean): Int = when (activity) {
-        // 一個步伐相位（0～1）走完四格：步伐跟著實際移動距離，走多快腳就換多快
-        CatActivity.Walk, CatActivity.Trot -> WALK_FIRST + walkFrame(stride)
-        CatActivity.Crouch, CatActivity.Air, CatActivity.Land -> LEAP
-        CatActivity.Stretch -> CROUCH
-        CatActivity.Eat -> EAT
-        CatActivity.Sleep -> SLEEP
-        CatActivity.Groom -> HAPPY
-        CatActivity.Dragged -> TAP
-        CatActivity.Stand -> STAND
-        CatActivity.Sit, CatActivity.Loaf, CatActivity.Lie -> if (purring) TAP else idle(t)
-    }
-
-    private fun walkFrame(stride: Float): Int {
-        if (!stride.isFinite()) return 0
-        val phase = stride - floor(stride) // 0～1，負數也轉得回來
-        return (phase * WALK_FRAMES).toInt().coerceIn(0, WALK_FRAMES - 1)
-    }
-
-    // 坐著每 6 秒瞇眼笑一下（0.9 秒），其他時間乖乖坐好
-    private fun idle(t: Float): Int = when {
-        !t.isFinite() || t < 0f -> SIT
-        t % SMILE_PERIOD > SMILE_PERIOD - SMILE_SECONDS -> HAPPY
-        else -> SIT
-    }
-
-    private const val STRIDE_RATE = 0.5f
-    private const val SMILE_PERIOD = 6f
-    private const val SMILE_SECONDS = 0.9f
 }
 
 @Suppress("FunctionNaming", "LongParameterList") // Compose 元件；每個參數都是畫一隻貓必要的即時狀態
