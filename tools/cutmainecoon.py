@@ -96,7 +96,7 @@ def walk_cells(im):
     lum = a[..., :3] @ np.array([0.299, 0.587, 0.114])
     inside = ndimage.binary_erosion(a[..., 3] > 200, iterations=16)
     fore = (lum < 72) & (y > 434) & (x < 456)
-    hind = (lum < 112) & (y > 405) & (x > 240) & (x < 300)
+    hind = (lum < 134) & (y > 440) & (x > 240) & (x < 300)
     crease = (fore | hind) & inside
     soft = ndimage.gaussian_filter(ndimage.binary_dilation(crease, iterations=5).astype(float), 1.5)[..., None]
     a[..., :3] = a[..., :3] * (1 - soft) + np.array(cat.fur) * soft
