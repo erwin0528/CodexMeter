@@ -14,7 +14,9 @@
 3. 走路第 5 張、低頭吃的原圖尾巴尖被切平，拿同一隻貓第 0 張的尾巴補上。
 4. 三種顏色用同一個縮放比例，每格 160×160，腳底貼齊格子底部；
    水平用「身體重心」對齊格子中線，走路六格換來換去身體不會左右跳。
-5. Muse 的七格只有橘貓、黑貓；線稿版由 glow_lines 從橘貓那張的描邊轉出來，線才會一樣粗。
+5. 黑貓、線稿貓原稿的六張走路，後腳姿勢全都一樣（沒有交換），走起來像用滑的。
+   所以走路四格的上半身用自己的第 0 張，腿接橘貓的：黑貓換成黑毛色，線稿貓用 glow_lines 轉線條。
+6. Muse 的七格只有橘貓、黑貓；線稿版由 glow_lines 從橘貓那張的描邊轉出來，線才會一樣粗。
 """
 import sys
 from pathlib import Path
@@ -35,6 +37,7 @@ WALK_ORDER = {
     "black_flow": [0, 2, 3, 5, 4, 1],
     "outline_dark": [0, 1, 3, 5, 4, 2],
 }
+WALK_FRAMES = 4  # 上面每一列的前幾張是走路循環
 # Muse 補畫的動作，以及要縮到原圖幾倍才跟站姿同一隻貓（以身體面積抓的，原圖是 800×640）
 MUSE_POSES = {
     "crouch": 0.216, "air": 0.225, "land": 0.22, "loaf": 0.23, "lie": 0.25, "groom": 0.219, "held": 0.255,
@@ -46,6 +49,13 @@ TAIL_FIX = {
     ("orange", "walk_5"): (72, 68), ("black_flow", "walk_5"): (72, 66),
     ("orange", "eat_bowl"): (75, 80), ("black_flow", "eat_bowl"): (71, 76),
 }
+# 走路的腿要借橘貓的顏色；接縫在格子第 LEG_SEAM 列（下巴以下、腿根以上），上下各 SEAM_BLEND 列慢慢混過去
+BORROW_LEGS = {"black_flow", "outline_dark"}
+LEG_SEAM = 111
+SEAM_BLEND = 3
+# 橘毛亮度換成黑貓毛色的對照：描邊、遠側的腳、身體（白胸毛也當身體）
+INK_LUM = [0, 45, 75, 118, 140, 165, 255]
+INK_RGB = [(9, 10, 15), (12, 13, 18), (24, 26, 33), (37, 39, 48), (41, 43, 53), (52, 55, 67), (52, 55, 67)]
 VARIANTS = {"orange": "orange", "black_flow": "black", "outline_dark": "outline_dark"}
 WITH_ALT = {"outline_dark"}
 
@@ -106,6 +116,46 @@ def glow_lines(orange):
     bright, dim = np.array([215, 239, 248.0]), np.array([70, 93, 107.0])
     rgb = dim + (bright - dim) * light[..., None]
     return Image.fromarray(np.dstack([rgb, alpha * 255]).clip(0, 255).astype(np.uint8))
+
+
+def big_cell(a, scale, big=4):
+    """一張圖照套圖的位置擺進 big 倍大的格子。"""
+    cx, l, r, t, b = extent(a)
+    k = scale * big
+    crop = Image.fromarray(a).crop((l, t, r, b)).resize((round((r - l) * k), round((b - t) * k)), Image.LANCZOS)
+    cell = Image.new("RGBA", (CELL * big, CELL * big))
+    cell.alpha_composite(crop, (round(CELL * big / 2 - (cx - l) * k), (CELL - MARGIN) * big - crop.height))
+    return cell
+
+
+def black_fur(im):
+    """橘貓換成黑貓毛色。"""
+    a = np.asarray(im).astype(float)
+    lum = a[..., :3] @ np.array([0.299, 0.587, 0.114])
+    for c in range(3):
+        a[..., c] = np.interp(lum, INK_LUM, [rgb[c] for rgb in INK_RGB])
+    return Image.fromarray(a.astype(np.uint8))
+
+
+def borrow_legs(top, orange, glow, big=4):
+    """上半身用 top，接縫以下換成橘貓那格的腿；腿左右拉到跟身體一樣寬，輪廓才接得起來。"""
+    side, seam, blend = CELL * big, LEG_SEAM * big, SEAM_BLEND * big
+    legs = glow_lines(orange) if glow else black_fur(orange)
+    if glow:  # glow_lines 的線比 Gemini 原稿淡約兩成，補回來
+        legs.putalpha(legs.getchannel("A").point(lambda v: min(255, round(v * 1.2))))
+
+    def span(im):
+        xs = np.nonzero(np.asarray(im)[seam, :, 3] > 128)[0]
+        return xs.min(), xs.max()
+
+    (tl, tr), (ll, lr) = span(top), span(legs)
+    k = (lr - ll) / (tr - tl)
+    legs = legs.transform((side, side), Image.AFFINE, (k, 0, ll - tl * k, 0, 1, 0), Image.BICUBIC)
+    w = np.clip((np.arange(side) - seam + blend) / (2 * blend), 0, 1)[:, None, None]
+    t, l = np.asarray(top).astype(float), np.asarray(legs).astype(float)
+    alpha = t[..., 3:] * (1 - w) + l[..., 3:] * w
+    rgb = (t[..., :3] * t[..., 3:] * (1 - w) + l[..., :3] * l[..., 3:] * w) / np.maximum(alpha, 1)
+    return Image.fromarray(np.dstack([rgb, alpha]).clip(0, 255).astype(np.uint8)).resize((CELL, CELL), Image.LANCZOS)
 
 
 def muse_cell(root, color, name):
@@ -185,6 +235,11 @@ def main(root, muse, outdir):
         for i, pose in enumerate(MUSE_POSES):
             sheet.alpha_composite(muse_cell(muse, VARIANTS[variant], pose), ((base + i) * CELL, 0))
         for i, a in enumerate(arrs):
+            if variant in BORROW_LEGS and i < WALK_FRAMES:
+                legs = big_cell(frames["orange"][i], scale)
+                cell = borrow_legs(big_cell(load(root, variant, "walk_0"), scale), legs, variant == "outline_dark")
+                sheet.alpha_composite(cell, (i * CELL, 0))
+                continue
             cx, l, r, t, b = extent(a)
             fits = 2 * max(cx - l, r - cx) * scale <= CELL - 2 * MARGIN + 1 and (b - t) * scale <= CELL - MARGIN + 1
             if not fits:
