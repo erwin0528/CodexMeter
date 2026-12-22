@@ -224,7 +224,7 @@
     <string name="settings_notification_display_quota_description">Choose the quota window shown in the persistent notification.</string>
     <string name="settings_value_placeholder">—</string>
     <string name="settings_quota_alerts_title">Quota alerts</string>
-    <string name="settings_quota_alerts_description">Notify on tight and exhausted states for the primary quota window.</string>
+    <string name="settings_quota_alerts_description">Notify when quota is low, used up, back again, or about to expire unused.</string>
     <string name="settings_account_errors_title">Account and error alerts</string>
     <string name="settings_account_errors_description">Notify when an account needs re-login or repeated refreshes fail.</string>
     <string name="settings_notification_permission_title">Allow CodexMeter notifications?</string>
@@ -411,6 +411,11 @@
     <string name="overview_widget_updated_format">Updated %1$s</string>
     <string name="waste_reminder_title_format">%1$s resets soon</string>
     <string name="waste_reminder_body_format">%1$d%% left, resets at %2$s. Give it a task before it goes to waste.</string>
+    <string name="weekly_waste_title_format">%1$s weekly quota is about to expire</string>
+    <string name="weekly_waste_body_format">%1$d%% left, resets %2$s. Spread it over a few sessions to use it all.</string>
+    <string name="weekly_waste_last_hours_body_format">%1$d%% left, resets %2$s. Last few hours: give it a big task now.</string>
+    <string name="quota_back_title_format">%1$s is back</string>
+    <string name="quota_back_body_format">%1$d%% available now.</string>
     <string name="settings_update_status_ready_to_install">Download complete. Opening the installer…</string>
     <string name="settings_update_status_install_failed">Could not open the installer. Open the APK from your Downloads folder instead.</string>
     <string name="settings_update_install_format">Install v%1$s</string>
