@@ -224,7 +224,7 @@
     <string name="settings_notification_display_quota_description">选择常驻通知显示的额度窗口。</string>
     <string name="settings_value_placeholder">—</string>
     <string name="settings_quota_alerts_title">额度告警</string>
-    <string name="settings_quota_alerts_description">主额度进入紧张或耗尽状态时提醒。</string>
+    <string name="settings_quota_alerts_description">额度紧张、耗尽、恢复，或快过期还没用完时提醒。</string>
     <string name="settings_account_errors_title">账号与错误提醒</string>
     <string name="settings_account_errors_description">账号需要重新登录或连续刷新失败时提醒。</string>
     <string name="settings_notification_permission_title">允许 CodexMeter 发送通知？</string>
@@ -411,6 +411,11 @@
     <string name="overview_widget_updated_format">%1$s 更新</string>
     <string name="waste_reminder_title_format">%1$s 快重置了</string>
     <string name="waste_reminder_body_format">还剩 %1$d%%，%2$s 重置，趁现在丢任务给它。</string>
+    <string name="weekly_waste_title_format">%1$s 周额度快作废了</string>
+    <string name="weekly_waste_body_format">还剩 %1$d%%，%2$s 重置。现在开始分几轮用，才来得及用完。</string>
+    <string name="weekly_waste_last_hours_body_format">还剩 %1$d%%，%2$s 重置。最后几小时，有大任务现在丢。</string>
+    <string name="quota_back_title_format">%1$s 额度恢复了</string>
+    <string name="quota_back_body_format">现在可以用 %1$d%%。</string>
     <string name="settings_update_status_ready_to_install">下载完成，正在打开安装画面…</string>
     <string name="settings_update_status_install_failed">无法打开安装画面，请到「下载」文件夹手动打开 APK。</string>
     <string name="settings_update_install_format">安装 v%1$s</string>

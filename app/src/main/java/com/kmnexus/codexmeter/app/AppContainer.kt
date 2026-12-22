@@ -160,6 +160,8 @@ import com.kmnexus.codexmeter.widget.WidgetQuotaStateUpdater
 import com.kmnexus.codexmeter.widget.WidgetOverviewLoader
 import com.kmnexus.codexmeter.widget.WidgetQuotaStateLoader
 import com.kmnexus.codexmeter.widget.overview.OverviewWidgetPublisher
+import com.kmnexus.codexmeter.widget.overview.QuotaReminderPublisher
+import com.kmnexus.codexmeter.widget.overview.SharedPreferencesQuotaReminderStore
 import com.kmnexus.codexmeter.widget.overview.SharedPreferencesUseItReminderStore
 import com.kmnexus.codexmeter.widget.overview.UseItReminderPublisher
 import com.kmnexus.codexmeter.ui.home.HomeTrendHistoryLoader
@@ -537,6 +539,24 @@ class AppContainer private constructor(
                                 val locale = appContext.resources.configuration.locales[0]
                                 java.time.format.DateTimeFormatter
                                     .ofPattern(android.text.format.DateFormat.getBestDateTimePattern(locale, "jm"), locale)
+                                    .withZone(java.time.ZoneId.systemDefault())
+                                    .format(instant)
+                            },
+                            clock = clock,
+                        ),
+                        // 週額度快作廢、用光的額度回來了
+                        QuotaReminderPublisher(
+                            loader = widgetQuotaStateRepository,
+                            sink = AndroidNotificationSink(appContext),
+                            optionsReader = AndroidNotificationRequestOptionsReader(
+                                context = appContext,
+                                notificationPreferenceReader = notificationPreferences,
+                            ),
+                            store = SharedPreferencesQuotaReminderStore(appContext),
+                            formatWhen = { instant ->
+                                val locale = appContext.resources.configuration.locales[0]
+                                java.time.format.DateTimeFormatter
+                                    .ofPattern(android.text.format.DateFormat.getBestDateTimePattern(locale, "EEEjm"), locale)
                                     .withZone(java.time.ZoneId.systemDefault())
                                     .format(instant)
                             },
