@@ -2,6 +2,7 @@ package com.kmnexus.codexmeter.ui.home
 
 import com.kmnexus.codexmeter.domain.cat.CatActivity
 import com.kmnexus.codexmeter.domain.theme.CatStyle
+import java.io.File
 import kotlin.random.Random
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -43,11 +44,11 @@ class SpriteFrameTest {
     }
 
     @Test
-    fun `chubby walk goes through the four walk frames in order`() {
+    fun `chubby walk goes through all eight frames in order`() {
         val frames = (0 until 8).map { ChubbyFrame.pick(CatActivity.Walk, it / 8f + 0.01f, 0f, false) }
-        assertEquals(listOf(0, 0, 1, 1, 2, 2, 3, 3), frames)
-        // 負的相位也要轉得回 0～3
-        assertEquals(3, ChubbyFrame.pick(CatActivity.Walk, -0.05f, 0f, false))
+        assertEquals((0 until 8).toList(), frames)
+        // 負的相位也要轉得回 0～7
+        assertEquals(7, ChubbyFrame.pick(CatActivity.Walk, -0.05f, 0f, false))
     }
 
     @Test
@@ -57,31 +58,57 @@ class SpriteFrameTest {
     }
 
     @Test
+    fun `sheets are exactly as wide as the frame tables`() {
+        // 套圖和格子編號對不上時，貓會變成別的動作
+        val widths = mapOf(
+            "cat_chubby_orange" to ChubbyFrame.COUNT,
+            "cat_chubby_black" to ChubbyFrame.COUNT,
+            "cat_chubby_outline_dark" to ChubbyFrame.COUNT_WITH_ALT,
+            "cat_mainecoon_brown" to MaineCoonFrame.COUNT,
+            "cat_mainecoon_silver" to MaineCoonFrame.COUNT,
+        )
+        widths.forEach { (name, count) ->
+            // 無損 WebP（VP8L）：第 21 位元組起的前 14 個位元是寬度減一
+            val head = File("src/main/res/drawable-nodpi/$name.webp").readBytes()
+            assertEquals(name, "VP8L", String(head, 12, 4, Charsets.US_ASCII))
+            val bits = (head[21].toInt() and 0xFF) or ((head[22].toInt() and 0x3F) shl 8)
+            assertEquals(name, count * ChubbyFrame.cell, bits + 1)
+        }
+    }
+
+    @Test
     fun `every action looks different`() {
         // 阿蝕的要求：每個動作要分得出來，不能好幾個動作共用一張圖
         val actions = CatActivity.entries - CatActivity.Trot
         assertEquals(actions.size, actions.map { ChubbyFrame.pick(it, 0f, 0f, false) }.toSet().size)
-        // 緬因貓少兩張：伸懶腰先用站姿、被拎借騰空
-        val borrowed = setOf(CatActivity.Stretch, CatActivity.Dragged)
-        val drawn = actions - borrowed
-        assertEquals(drawn.size, drawn.map { MaineCoonFrame.pick(it, 0f, 0f, false) }.toSet().size)
+        assertEquals(actions.size, actions.map { MaineCoonFrame.pick(it, 0f, 0f, false) }.toSet().size)
     }
 
     @Test
-    fun `petting only changes the face of a standing cat`() {
-        // 開心表情畫的都是站姿：坐著、趴著、睡著被摸要維持原本的身形，不能突然站起來
-        assertEquals(MaineCoonFrame.PET, MaineCoonFrame.pick(CatActivity.Stand, 0f, 0f, true))
-        assertEquals(ChubbyFrame.HAPPY, ChubbyFrame.pick(CatActivity.Stand, 0f, 0f, true))
-        (CatActivity.entries - CatActivity.Stand).forEach {
+    fun `petting smiles in the same pose`() {
+        // 站、坐、母雞蹲、趴著各有自己的笑臉；拿別的姿勢的笑臉來用，貓會突然換身形
+        val smiles = mapOf(
+            CatActivity.Stand to (ChubbyFrame.HAPPY to MaineCoonFrame.PET),
+            CatActivity.Sit to (ChubbyFrame.HAPPY_SIT to MaineCoonFrame.HAPPY_SIT),
+            CatActivity.Loaf to (ChubbyFrame.HAPPY_LOAF to MaineCoonFrame.HAPPY_LOAF),
+            CatActivity.Lie to (ChubbyFrame.HAPPY_LIE to MaineCoonFrame.HAPPY_LIE),
+        )
+        smiles.forEach { (activity, frames) ->
+            assertEquals(frames.first, ChubbyFrame.pick(activity, 0f, 0f, true))
+            assertEquals(frames.second, MaineCoonFrame.pick(activity, 0f, 0f, true))
+        }
+        // 睡著、吃飯、跳躍中被摸不換圖
+        (CatActivity.entries - smiles.keys).forEach {
             assertEquals(MaineCoonFrame.pick(it, 0f, 0f, false), MaineCoonFrame.pick(it, 0f, 0f, true))
             assertEquals(ChubbyFrame.pick(it, 0f, 0f, false), ChubbyFrame.pick(it, 0f, 0f, true))
         }
     }
 
     @Test
-    fun `maine coon stretch keeps its hind feet on the ground`() {
-        // 落地那格後腳懸空，伸懶腰停 1.6 秒會像倒立
-        assertEquals(MaineCoonFrame.STAND, MaineCoonFrame.pick(CatActivity.Stretch, 0f, 0f, false))
+    fun `maine coon stretches and hangs with its own drawings`() {
+        // 以前伸懶腰借站姿、被拎起來借騰空，看不出在做什麼
+        assertEquals(MaineCoonFrame.HELD, MaineCoonFrame.pick(CatActivity.Dragged, 0f, 0f, false))
+        assertEquals(MaineCoonFrame.STRETCH, MaineCoonFrame.pick(CatActivity.Stretch, 0f, 0f, false))
     }
 
     @Test
@@ -90,9 +117,10 @@ class SpriteFrameTest {
         assertEquals(ChubbyFrame.EAT, ChubbyFrame.pick(CatActivity.Eat, 0f, 0f, false))
         assertEquals(ChubbyFrame.STAND, ChubbyFrame.pick(CatActivity.Stand, 0f, 0f, false))
         assertEquals(ChubbyFrame.SIT, ChubbyFrame.pick(CatActivity.Sit, 0f, 1f, false))
-        // 站著偶爾笑一下；坐著不笑，因為笑臉那張是站姿
+        // 站著、坐著偶爾笑一下，用的是同一個姿勢的笑臉
         assertEquals(ChubbyFrame.HAPPY, ChubbyFrame.pick(CatActivity.Stand, 0f, 5.5f, false))
-        assertEquals(ChubbyFrame.SIT, ChubbyFrame.pick(CatActivity.Sit, 0f, 5.5f, false))
+        assertEquals(ChubbyFrame.HAPPY_SIT, ChubbyFrame.pick(CatActivity.Sit, 0f, 5.5f, false))
+        assertEquals(ChubbyFrame.LIE, ChubbyFrame.pick(CatActivity.Lie, 0f, 5.5f, false))
     }
 
     @Test
@@ -109,7 +137,9 @@ class SpriteFrameTest {
     @Test
     fun `alt poses only replace still poses of the chubby sheet`() {
         assertEquals(ChubbyFrame.COUNT, ChubbyFrame.alt(ChubbyFrame.STAND))
-        assertEquals(ChubbyFrame.COUNT_WITH_ALT - 1, ChubbyFrame.alt(ChubbyFrame.TAP))
+        assertEquals(ChubbyFrame.COUNT_WITH_ALT - 2, ChubbyFrame.alt(ChubbyFrame.TAP))
+        // 備用坐姿的笑臉要配備用坐姿，不能換回原本那張
+        assertEquals(ChubbyFrame.COUNT_WITH_ALT - 1, ChubbyFrame.alt(ChubbyFrame.HAPPY_SIT))
         // 走路格沒有備用版
         (0 until ChubbyFrame.WALK_FRAMES).forEach { assertEquals(it, ChubbyFrame.alt(it)) }
         (0 until ChubbyFrame.COUNT).forEach { assertTrue(ChubbyFrame.alt(it) in 0 until ChubbyFrame.COUNT_WITH_ALT) }

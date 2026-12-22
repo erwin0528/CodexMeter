@@ -1,14 +1,13 @@
-"""把 Muse 畫的緬因貓單張透明圖整理成 App 用的 1 列 19 格套圖。
+"""把 Muse 畫的緬因貓單張透明圖整理成 App 用的 1 列 24 格套圖。
 
 用法：python3 -I tools/cutmainecoon.py art/muse/mainecoon <輸出資料夾>
 輸出：cat_mainecoon_brown.webp（棕虎斑）、cat_mainecoon_silver.webp（銀虎斑，用程式換毛色）
 
-格子順序見 FRAMES，要跟 App 的 MaineCoonFrame 一致。處理：
-1. 走路八張的尾巴尖被原圖上緣切平，拿站姿的尾巴尖放大補上。
-2. 走路第 8 張近側前腳的邊缺了描邊，順著輪廓補一條。
-3. 走路畫得比其他姿勢大，用 SCALE 統一成同一隻貓的大小。
-4. 側躺原圖頭在左邊，左右翻過來，跟其他格一樣頭朝右，躺下時頭尾才不會對調。
-5. 每格 160×160、腳底貼齊格子底部；走路八格共用同一個位置，身體才不會左右抖。
+格子順序：0～7 走路，再來照 FRAMES，最後三格是 EYES 那幾個姿勢的瞇眼笑臉（squint.py），要跟 App 的 MaineCoonFrame 一致。處理：
+1. 走路八格：上半身都用 walk.png，肚子和腿由 walkcycle.py 畫，著地的腳每格退的距離一樣。
+2. 各張圖畫的大小不一樣，用 SCALE 統一成同一隻貓。
+3. 側躺原圖頭在左邊，左右翻過來，跟其他格一樣頭朝右，躺下時頭尾才不會對調。
+4. 每格 160×160、腳底貼齊格子底部。
 """
 import sys
 from pathlib import Path
@@ -17,69 +16,31 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # 用 -I 執行時不會自動找同資料夾的檔案
+import walkcycle  # noqa: E402
+from squint import squint  # noqa: E402
+
 CELL = 160
 MARGIN = 2
-WALK = [f"walk_{i}" for i in range(1, 9)]
-FRAMES = WALK + [
-    "stand", "eat", "pet", "sit", "sleep", "crouch", "air", "land", "loaf", "lie", "groom",
+FRAMES = [
+    "stand", "eat", "pet", "sit", "sleep", "crouch", "air", "land", "loaf", "lie", "groom", "stretch", "held",
 ]
-# 走路那張的身體是站姿的幾倍大
-WALK_ZOOM = 1.118
-# 其他姿勢要放大幾倍才跟走路同一隻（以身體面積和頭寬抓的）
+# 站姿原圖縮到格子大小的比例；所有姿勢都跟著它，改了整套貓的大小都會變
+BASE = 0.2448979591836735
+# 每張圖要放大幾倍才跟站姿同一隻（以身體面積和頭寬抓的）
 SCALE = {
-    "stand": 1.0, "eat": 0.98, "pet": 1.0, "sit": 1.02, "sleep": 1.05, "crouch": 0.97,
-    "air": 1.0, "land": 1.07, "loaf": 0.98, "lie": 0.95, "groom": 0.93,
+    "walk": 0.975, "stand": 1.0, "eat": 0.98, "pet": 1.0, "sit": 1.02, "sleep": 1.05, "crouch": 0.97,
+    "air": 1.0, "land": 1.07, "loaf": 0.98, "lie": 0.95, "groom": 0.93, "stretch": 1.045, "held": 1.045,
 }
 # 原圖頭朝左、要左右翻過來的姿勢
 FLIP = {"lie"}
-PAD = 60  # 走路圖上面補的空白，放得下整條尾巴
+# 要做瞇眼笑臉的姿勢，眼睛在 4 倍格子裡的（中心 x, y, 半寬, 半高, 順時針轉幾度）；側躺另一隻眼本來就閉著
+EYES = {"sit": [(447, 197, 29, 28)], "loaf": [(515, 355, 30, 28)], "lie": [(446, 391, 18, 25, 70)]}
+EYE_INK = {"brown": (56, 20, 14), "silver": (14, 14, 16)}
 
 
 def load(root, name):
     return Image.open(Path(root) / f"{name}.png").convert("RGBA")
-
-
-def tail_span(a, y):
-    """第 y 列尾巴（最左邊那段實心）的左右範圍。"""
-    solid = a[y, :, 3] > 128
-    left = int(np.argmax(solid))
-    return left, left + int(np.argmin(solid[left:]))
-
-
-def graft_tail(walk, stand):
-    """走路圖上緣以上接上站姿的尾巴尖：找站姿尾巴跟走路圖第 SEAM 列一樣寬的那一列對齊。"""
-    seam = 6
-    a = np.pad(np.asarray(walk), ((PAD, 0), (0, 0), (0, 0))).copy()
-    s = np.asarray(stand.resize((round(stand.width * WALK_ZOOM), round(stand.height * WALK_ZOOM)), Image.LANCZOS))
-    left, right = tail_span(a, PAD + seam)
-    top = int(np.nonzero((s[:, : s.shape[1] // 3, 3] > 128).any(1))[0][0])
-    # 從尾巴尖往下，第一個跟接縫一樣寬的列
-    donor = next(y for y in range(top + 4, top + 120) if np.diff(tail_span(s, y))[0] >= right - left)
-    dl, dr = tail_span(s, donor)
-    dx = round((left + right - dl - dr) / 2)
-    rows = donor - top + 1
-    reach = s.shape[1] // 3
-    piece = s[donor - rows + 1 : donor + 1, :reach]
-    y0 = PAD + seam - rows + 1
-    a[y0 : PAD + seam + 1, :reach] = 0
-    out = Image.fromarray(a)
-    x0 = max(0, dx)
-    out.alpha_composite(Image.fromarray(piece[:, max(0, -dx) :]), (x0, y0))
-    return out
-
-
-def ink_edge(im, box):
-    """box 範圍內先把毛邊磨平，再順著輪廓補一條深棕描邊。"""
-    a = np.asarray(im).copy()
-    x0, y0, x1, y1 = box
-    part = a[y0:y1, x0:x1]
-    solid = ndimage.gaussian_filter((part[..., 3] > 128).astype(float), 3) > 0.5
-    inner = ndimage.distance_transform_edt(solid)
-    line = np.clip(4.5 - inner, 0, 1)[..., None] * solid[..., None]
-    rgb = part[..., :3] * (1 - line) + np.array([48, 22, 14]) * line
-    part[..., :3] = rgb.astype(np.uint8)
-    part[..., 3] = (np.clip(inner, 0, 1) * 255).astype(np.uint8)
-    return Image.fromarray(a)
 
 
 def keep_main(im):
@@ -113,39 +74,55 @@ def extent(im):
     return cx, xs.min(), xs.max() + 1, ys.min(), ys.max() + 1
 
 
+def place(im, name, big=1):
+    """縮到同一隻貓的大小，擺進 big 倍大的格子；尾巴長的格子對不到正中間，貼邊就好。"""
+    cx, l, r, t, b = extent(im)
+    z = BASE * SCALE[name] * big
+    crop = im.crop((l, t, r, b)).resize((round((r - l) * z), round((b - t) * z)), Image.LANCZOS)
+    side, margin = CELL * big, MARGIN * big
+    if crop.width > side - 2 * margin or crop.height > side - margin:
+        raise SystemExit(f"{name} 縮放後塞不進 {CELL}×{CELL}")
+    x = min(max(round(side / 2 - (cx - l) * z), margin), side - margin - crop.width)
+    cell = Image.new("RGBA", (side, side))
+    cell.alpha_composite(crop, (x, side - margin - crop.height))
+    return cell
+
+
+def walk_cells(im):
+    """走路八格，放大 4 倍。原圖腿根的描邊有一段在接縫以上，先塗成毛色。"""
+    cat = walkcycle.MAINE_COON
+    a = np.asarray(place(im, "walk", 4)).copy()
+    y, x = np.mgrid[0 : a.shape[0], 0 : a.shape[1]]
+    lum = a[..., :3] @ np.array([0.299, 0.587, 0.114])
+    inside = ndimage.binary_erosion(a[..., 3] > 200, iterations=16)
+    fore = (lum < 72) & (y > 434) & (x < 456)
+    hind = (lum < 112) & (y > 405) & (x > 240) & (x < 300)
+    crease = (fore | hind) & inside
+    soft = ndimage.gaussian_filter(ndimage.binary_dilation(crease, iterations=5).astype(float), 1.5)[..., None]
+    a[..., :3] = a[..., :3] * (1 - soft) + np.array(cat.fur) * soft
+    still, cells = Image.fromarray(a), []
+    for i in range(walkcycle.FRAMES):
+        top = walkcycle.upper_half(cat, still, i)
+        cells.append(walkcycle.join(cat, top, walkcycle.lower_half(cat, top, i), i))
+    return cells
+
+
 def main(root, outdir):
-    stand = load(root, "stand")
-    frames = {}
+    walk = walk_cells(load(root, "walk"))
+    poses = {}
     for name in FRAMES:
-        im = load(root, name)
-        if name in FLIP:
-            im = im.transpose(Image.FLIP_LEFT_RIGHT)
-        if name in WALK:
-            if name == "walk_8":
-                im = ink_edge(im, (400, 430, 505, 560))
-            im = graft_tail(im, stand)
-        frames[name] = (keep_main(im), 1.0 if name in WALK else WALK_ZOOM * SCALE[name])
-    boxes = {n: extent(im) for n, (im, _) in frames.items()}
-    walk_cx = np.mean([boxes[n][0] for n in WALK])
-    walk_bottom = max(boxes[n][4] for n in WALK)
-    room = CELL - 2 * MARGIN
-    k = min(min(room / ((r - l) * z), room / ((b - t) * z)) for n, (_, z) in frames.items() for _, l, r, t, b in [boxes[n]])
+        im = keep_main(load(root, name))
+        poses[name] = im.transpose(Image.FLIP_LEFT_RIGHT) if name in FLIP else im
     Path(outdir).mkdir(parents=True, exist_ok=True)
     for color, paint in (("brown", lambda im: im), ("silver", silver)):
-        sheet = Image.new("RGBA", (CELL * len(FRAMES), CELL))
-        for i, name in enumerate(FRAMES):
-            im, zoom = frames[name]
-            cx, l, r, t, b = boxes[name]
-            if name in WALK:
-                cx, b = walk_cx, walk_bottom
-            z = zoom * k
-            crop = paint(im).crop((l, t, r, b))
-            crop = crop.resize((round((r - l) * z), round((b - t) * z)), Image.LANCZOS)
-            x = round(CELL / 2 - (cx - l) * z)
-            x = min(max(x, MARGIN), CELL - MARGIN - crop.width)  # 尾巴長的格子對不到正中間，貼邊就好
-            sheet.alpha_composite(crop, (i * CELL + x, CELL - MARGIN - crop.height))
+        cells = [paint(c).resize((CELL, CELL), Image.LANCZOS) for c in walk]
+        still = {name: place(paint(im), name) for name, im in poses.items()}
+        cells += [*still.values(), *(squint(still[n], eyes, EYE_INK[color]) for n, eyes in EYES.items())]
+        sheet = Image.new("RGBA", (CELL * len(cells), CELL))
+        for i, cell in enumerate(cells):
+            sheet.alpha_composite(cell, (i * CELL, 0))
         sheet.save(Path(outdir) / f"cat_mainecoon_{color}.webp", "WEBP", lossless=True, method=6)
-    print(f"{len(FRAMES)} 格，scale={k:.3f}")
+    print(f"{len(cells)} 格")
 
 
 if __name__ == "__main__":
