@@ -178,6 +178,10 @@ fun isSameLocalDay(instant: Instant, now: Instant, zone: ZoneId): Boolean =
 val OverviewRow.needsAttention: Boolean
     get() = status == WidgetQuotaStatus.AuthRequired
 
+/** 標題列的更新時間：取最舊的一筆。要重新登入的帳號本來就停住了，畫面也沒顯示它的數字，所以不算。 */
+fun List<OverviewRow>.oldestUpdatedAt(): Long? =
+    filterNot { it.needsAttention }.mapNotNull { it.updatedAtEpochMillis }.minOrNull()
+
 /** 兩個以上 Gemini 帳號時的合計：主要額度（5 小時）剩餘 % 加總，以及最早的補貨（重置）時間。 */
 data class GeminiPool(val totalPercent: Int, val accountCount: Int, val nextRefillEpochMillis: Long?)
 

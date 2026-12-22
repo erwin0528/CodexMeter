@@ -146,7 +146,7 @@ internal fun OverviewContent(
             contentScale = ContentScale.FillBounds,
         )
         Column(modifier = GlanceModifier.fillMaxSize().padding(OverviewLayout.PADDING_DP.dp)) {
-            Header(context, rows, hidden, now, refreshing, catInputs)
+            Header(context, rows, visible, now, refreshing, catInputs)
             if (rows.isEmpty()) {
                 Text(
                     text = context.getString(R.string.overview_widget_empty),
@@ -181,7 +181,7 @@ internal fun OverviewContent(
 private fun Header(
     context: Context,
     rows: List<OverviewRow>,
-    hiddenCount: Int,
+    visible: List<OverviewRow>,
     now: Instant,
     refreshing: Boolean,
     catInputs: CatHeadInputs?,
@@ -191,7 +191,7 @@ private fun Header(
     val catHead = widgetCatHead(rows, pick, catInputs, now)
     // 不寫死高度：大字體時推薦那行會被裁掉。
     Column(modifier = GlanceModifier.fillMaxWidth()) {
-        TitleRow(context, rows, hiddenCount, now, refreshing, catHead)
+        TitleRow(context, visible, rows.size - visible.size, now, refreshing, catHead)
         if (pick != null) {
             val reset = pick.main?.resetAtEpochMillis?.let { formatReset(context, Instant.ofEpochMilli(it), now) }
             // 膠囊底＋高明度字：放在花俏桌布上也一眼讀得到「現在用哪個」
@@ -275,7 +275,7 @@ private fun PoolSummary(context: Context, pool: GeminiPool, now: Instant) {
 @Suppress("FunctionNaming", "LongParameterList") // 同上：標題列的資料
 private fun TitleRow(
     context: Context,
-    rows: List<OverviewRow>,
+    visible: List<OverviewRow>,
     hiddenCount: Int,
     now: Instant,
     refreshing: Boolean,
@@ -320,8 +320,8 @@ private fun TitleRow(
                 maxLines = 1,
             )
         }
-        // 平常顯示最舊的那筆更新時間：只要有一個帳號的資料舊了，使用者就該知道。
-        if (!refreshing) rows.mapNotNull { it.updatedAtEpochMillis }.minOrNull()?.let { oldest ->
+        // 平常顯示畫面上最舊的那筆更新時間；沒顯示出來的帳號不算，免得看著新數字卻配舊時間。
+        if (!refreshing) visible.oldestUpdatedAt()?.let { oldest ->
             Text(
                 text = context.getString(R.string.overview_widget_updated_format, formatReset(context, Instant.ofEpochMilli(oldest), now)),
                 style = TextStyle(color = MutedText, fontSize = 10.sp),

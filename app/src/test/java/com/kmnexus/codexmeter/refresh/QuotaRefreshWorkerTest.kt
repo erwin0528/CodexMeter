@@ -23,6 +23,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -48,7 +49,7 @@ class QuotaRefreshWorkerTest {
     // The worker/runner refreshes exactly the accounts it is handed; see MultiAccountRefreshRunnerTest.
 
     @Test
-    fun `retryable failure in any account asks WorkManager to retry`() = runTest {
+    fun `one broken account does not slow down refresh for the others`() = runTest {
         val refreshProvider = RecordingRefreshProvider(
             failures = mapOf(
                 LocalAccountId("local-1") to QuotaError.Network(diagnosticsDigest = "safe"),
@@ -61,7 +62,14 @@ class QuotaRefreshWorkerTest {
 
         val outcome = QuotaRefreshWorkerOutcome.fromDependencies(dependencies)
 
-        assertEquals(QuotaRefreshWorkerOutcome.Retry, outcome)
+        assertEquals(QuotaRefreshWorkerOutcome.Success, outcome)
+    }
+
+    @Test
+    fun `retries stop after two so backoff never outgrows the periodic interval`() {
+        assertTrue(QuotaRefreshWorkerOutcome.canRetry(runAttemptCount = 0))
+        assertTrue(QuotaRefreshWorkerOutcome.canRetry(runAttemptCount = 1))
+        assertFalse(QuotaRefreshWorkerOutcome.canRetry(runAttemptCount = 2))
     }
 
     @Test
@@ -69,7 +77,10 @@ class QuotaRefreshWorkerTest {
         val authRequired = QuotaError.AuthRequired(httpStatus = 401, diagnosticsDigest = "safe")
         val retryable = QuotaError.Network(diagnosticsDigest = "safe")
         val authOnlyProvider = RecordingRefreshProvider(
-            failures = mapOf(LocalAccountId("local-1") to authRequired),
+            failures = mapOf(
+                LocalAccountId("local-1") to authRequired,
+                LocalAccountId("local-2") to authRequired,
+            ),
         )
         val mixedProvider = RecordingRefreshProvider(
             failures = mapOf(

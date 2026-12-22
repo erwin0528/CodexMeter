@@ -17,11 +17,18 @@ class WidgetProviderMetadataTest {
         assertEquals("1", provider.androidAttribute("targetCellHeight"))
     }
 
-    private fun widgetProviderXml() =
+    @Test
+    fun `both widgets ask the system for the thirty minute backup update`() {
+        listOf("codexmeter_widget_info", "codexmeter_overview_widget_info").forEach { name ->
+            assertEquals("1800000", widgetProviderXml(name).androidAttribute("updatePeriodMillis"))
+        }
+    }
+
+    private fun widgetProviderXml(name: String = "codexmeter_widget_info") =
         DocumentBuilderFactory.newInstance()
             .apply { isNamespaceAware = true }
             .newDocumentBuilder()
-            .parse(resourceFile("src/main/res/xml/codexmeter_widget_info.xml"))
+            .parse(resourceFile("src/main/res/xml/$name.xml"))
             .documentElement
 
     private fun resourceFile(path: String): File {
