@@ -251,10 +251,8 @@
     <string name="notification_status_body_auth_required">请重新登录后刷新额度。</string>
     <string name="notification_status_body_error">刷新失败，正在显示最近成功额度。</string>
     <string name="notification_status_body_no_data">暂无额度数据。</string>
-    <string name="notification_alert_warning_title_percent_format">额度紧张：剩余 %1$s</string>
-    <string name="notification_alert_warning_body">主额度剩余量接近紧张阈值。</string>
-    <string name="notification_alert_limit_title">额度已耗尽</string>
-    <string name="notification_alert_limit_body">主额度已达到上限。</string>
+    <string name="notification_alert_warning_body_percent_format">额度紧张：剩余 %1$s</string>
+    <string name="notification_alert_limit_body">额度已耗尽</string>
     <string name="notification_account_error_title">账号需要处理</string>
     <string name="notification_account_error_body_auth_required">请重新登录，以继续刷新额度。</string>
     <string name="notification_account_error_body_refresh_failed">最近刷新失败，仍保留最近成功额度。</string>

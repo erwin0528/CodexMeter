@@ -61,6 +61,20 @@ class UseItReminderPublisherTest {
     }
 
     @Test
+    fun `reset time jitter within the same window does not remind again but a new window does`() = runTest {
+        val first = state("a", 70, 30)
+        fun shifted(millis: Long) = first.copy(
+            fields = first.fields.map { it.copy(resetAt = it.resetAt?.plusMillis(millis)) },
+        )
+
+        listOf(0L, -312L, 121L, 2_000L).forEach { publisher(listOf(shifted(it))).publish(dummyState()) }
+        assertEquals(1, posted.size)
+
+        publisher(listOf(shifted(20 * 60_000L))).publish(dummyState())
+        assertEquals(2, posted.size)
+    }
+
+    @Test
     fun `respects the quota alerts switch`() = runTest {
         publisher(listOf(state("a", 70, 30)), alertsEnabled = false).publish(dummyState())
 

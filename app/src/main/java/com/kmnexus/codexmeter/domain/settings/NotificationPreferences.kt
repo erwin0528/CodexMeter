@@ -3,6 +3,8 @@ package com.kmnexus.codexmeter.domain.settings
 import com.kmnexus.codexmeter.domain.model.LocalAccountId
 import com.kmnexus.codexmeter.domain.model.ProviderId
 import com.kmnexus.codexmeter.domain.model.QuotaWindowId
+import com.kmnexus.codexmeter.domain.quota.QuotaWindow
+import com.kmnexus.codexmeter.domain.quota.QuotaWindowDisplayKind
 
 data class NotificationPreferences(
     val statusNotificationEnabled: Boolean = true,
@@ -27,13 +29,15 @@ data class NotificationPreferences(
         require(backgroundRefreshIntervalMinutes >= 0) { "refresh interval minutes must be non-negative" }
     }
 
+    /** [defaultWindowId]：使用者沒動過開關時，哪個額度預設要提醒，見 [defaultAlertWindowId]。 */
     fun isQuotaAlertEnabled(
         providerId: ProviderId,
         localAccountId: LocalAccountId,
         windowId: QuotaWindowId,
+        defaultWindowId: QuotaWindowId? = DEFAULT_ACCOUNT_QUOTA_ALERT_WINDOW_ID,
     ): Boolean =
         accountQuotaAlertSettings[AccountQuotaAlertKey(providerId, localAccountId, windowId)]
-            ?: (windowId == DEFAULT_ACCOUNT_QUOTA_ALERT_WINDOW_ID)
+            ?: (windowId == defaultWindowId)
 
     fun withAccountQuotaAlertEnabled(
         providerId: ProviderId,
@@ -58,6 +62,16 @@ data class NotificationPreferences(
                         (windowId == legacyPrimaryWindowId)
                 },
         )
+}
+
+/**
+ * 預設要提醒的額度：Codex 是 five_hour（它兩個額度都標成主要，要指名）；
+ * 其他家的代號各不相同，看 provider 標的主要額度。餘額型維持預設不提醒。
+ */
+fun List<QuotaWindow>.defaultAlertWindowId(): QuotaWindowId? {
+    val window = firstOrNull { it.windowId == DEFAULT_ACCOUNT_QUOTA_ALERT_WINDOW_ID }
+        ?: firstOrNull { it.isPrimaryCandidate && it.displayKind != QuotaWindowDisplayKind.Balance }
+    return window?.windowId
 }
 
 data class NotificationAccountSelection(

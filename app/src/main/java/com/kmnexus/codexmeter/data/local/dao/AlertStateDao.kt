@@ -12,20 +12,19 @@ interface AlertStateDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(alertState: AlertStateEntity)
 
+    /** 這個額度、這個門檻最近一次通知；是不是同一輪由呼叫端比對，因為官方的重置時間會有小誤差。 */
     @Query(
         "SELECT * FROM " + ALERT_STATES_TABLE_NAME +
             " WHERE provider_id = :providerId" +
             " AND local_account_id = :localAccountId" +
             " AND window_id = :windowId" +
-            " AND reset_at = :resetAt" +
             " AND threshold = :threshold" +
-            " LIMIT 1",
+            " ORDER BY last_notified_at DESC LIMIT 1",
     )
-    suspend fun getByDedupeKey(
+    suspend fun getLatestNotified(
         providerId: String,
         localAccountId: String,
         windowId: String,
-        resetAt: String,
         threshold: Double,
     ): AlertStateEntity?
 

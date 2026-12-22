@@ -1,5 +1,6 @@
 package com.kmnexus.codexmeter.notification
 
+import com.kmnexus.codexmeter.R
 import android.app.PendingIntent
 import com.kmnexus.codexmeter.domain.model.LocalAccountId
 import com.kmnexus.codexmeter.domain.model.ProviderAccount
@@ -168,6 +169,21 @@ class NotificationOrchestratorTest {
         ).single { it.channelId == NotificationChannels.QUOTA_ALERTS_CHANNEL_ID }
 
         assertEquals(firstRequest.notificationId, secondRequest.notificationId)
+    }
+
+    @Test
+    fun `quota alerts name the provider and account`() {
+        val event = alertEvent(remainingText = "8%").let {
+            it.copy(key = it.key.copy(providerId = ProviderId("claude")), accountDisplayName = "Work")
+        }
+
+        val warning = quotaAlertRequest(event)
+        val limit = quotaAlertRequest(event.copy(level = AlertLevel.Limit))
+
+        assertEquals(listOf<Any>("Claude", "Work"), warning.title.formatArgs)
+        assertEquals(listOf<Any>("8%"), warning.body.formatArgs)
+        assertEquals(listOf<Any>("Claude", "Work"), limit.title.formatArgs)
+        assertEquals(R.string.notification_alert_limit_body, limit.body.resourceId)
     }
 
     @Test

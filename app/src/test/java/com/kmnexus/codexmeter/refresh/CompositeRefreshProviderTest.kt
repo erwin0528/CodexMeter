@@ -5,6 +5,7 @@ import com.kmnexus.codexmeter.domain.quota.QuotaSnapshot
 import com.kmnexus.codexmeter.domain.quota.QuotaSnapshotSource
 import com.kmnexus.codexmeter.domain.refresh.QuotaError
 import com.kmnexus.codexmeter.domain.refresh.RefreshTrigger
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.*
 import org.junit.Test
@@ -34,5 +35,28 @@ class CompositeRefreshProviderTest {
         assertTrue(result is ProviderRefreshResult.Failure)
         val failure = result as ProviderRefreshResult.Failure
         assertTrue(failure.error.diagnosticsDigest?.contains("deepseek") == true)
+    }
+
+    @Test
+    fun unexpectedProviderError_becomesFailureWithoutLeakingItsMessage() = runTest {
+        val broken = RefreshProvider { _, _ -> throw IllegalArgumentException("Bearer secret-token") }
+        val composite = CompositeRefreshProvider(mapOf(ProviderId("claude") to broken))
+        val account = ProviderAccount.createNew(LocalAccountId("a1"), ProviderId("claude"), null, "Test", Instant.EPOCH)
+
+        val failure = composite.refresh(account, RefreshTrigger.Manual) as ProviderRefreshResult.Failure
+
+        assertEquals("provider_unexpected_error_claude", failure.error.diagnosticsDigest)
+        assertTrue(failure.error.retryable)
+    }
+
+    @Test
+    fun cancellation_isNotSwallowed() = runTest {
+        val cancelled = RefreshProvider { _, _ -> throw CancellationException("cancelled") }
+        val composite = CompositeRefreshProvider(mapOf(ProviderId("claude") to cancelled))
+        val account = ProviderAccount.createNew(LocalAccountId("a1"), ProviderId("claude"), null, "Test", Instant.EPOCH)
+
+        val thrown = runCatching { composite.refresh(account, RefreshTrigger.Manual) }.exceptionOrNull()
+
+        assertTrue(thrown is CancellationException)
     }
 }

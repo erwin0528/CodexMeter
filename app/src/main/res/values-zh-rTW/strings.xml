@@ -245,10 +245,8 @@
     <string name="notification_status_body_auth_required">請重新登入後重新整理額度。</string>
     <string name="notification_status_body_error">重新整理失敗，正在顯示最近成功額度。</string>
     <string name="notification_status_body_no_data">尚無額度資料。</string>
-    <string name="notification_alert_warning_title_percent_format">額度偏低：剩餘 %1$s</string>
-    <string name="notification_alert_warning_body">主額度剩餘量接近偏低閾值。</string>
-    <string name="notification_alert_limit_title">額度已耗盡</string>
-    <string name="notification_alert_limit_body">主額度已達到上限。</string>
+    <string name="notification_alert_warning_body_percent_format">額度偏低：剩餘 %1$s</string>
+    <string name="notification_alert_limit_body">額度已耗盡</string>
     <string name="notification_account_error_title">帳號需要處理</string>
     <string name="notification_account_error_body_auth_required">請重新登入，以繼續重新整理額度。</string>
     <string name="notification_account_error_body_refresh_failed">最近重新整理失敗，仍保留最近成功額度。</string>
