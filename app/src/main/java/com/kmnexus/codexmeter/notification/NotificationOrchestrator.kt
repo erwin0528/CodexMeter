@@ -185,39 +185,28 @@ class NotificationOrchestrator {
             CurrentQuotaStatus.NoData -> R.string.notification_status_body_no_data
         }
 
+    /** 標題寫是哪家、哪個帳號（跟常駐通知同一種寫法），接兩家以上才分得出是誰在叫。 */
     private fun quotaAlertRequest(event: QuotaAlertEvent): NotificationRequest =
-        when (event.level) {
-            AlertLevel.Caution -> NotificationRequest(
-                notificationId = quotaAlertNotificationId(event),
-                channelId = NotificationChannels.QUOTA_ALERTS_CHANNEL_ID,
-                title = NotificationText(
-                    resourceId = R.string.notification_alert_warning_title_percent_format,
-                    formatArgs = listOf(event.remainingText),
+        NotificationRequest(
+            notificationId = quotaAlertNotificationId(event),
+            channelId = NotificationChannels.QUOTA_ALERTS_CHANNEL_ID,
+            title = NotificationText(
+                resourceId = R.string.notification_status_title_identity_format,
+                formatArgs = listOf(
+                    ProviderRegistry.displayNameFor(event.key.providerId),
+                    event.accountDisplayName,
                 ),
-                body = NotificationText(resourceId = R.string.notification_alert_warning_body),
-                pendingIntent = homePendingIntent(QUOTA_ALERT_PENDING_INTENT_REQUEST_CODE),
-                ongoing = false,
-            )
-            AlertLevel.Warning -> NotificationRequest(
-                notificationId = quotaAlertNotificationId(event),
-                channelId = NotificationChannels.QUOTA_ALERTS_CHANNEL_ID,
-                title = NotificationText(
-                    resourceId = R.string.notification_alert_warning_title_percent_format,
+            ),
+            body = when (event.level) {
+                AlertLevel.Caution, AlertLevel.Warning -> NotificationText(
+                    resourceId = R.string.notification_alert_warning_body_percent_format,
                     formatArgs = listOf(event.remainingText),
-                ),
-                body = NotificationText(resourceId = R.string.notification_alert_warning_body),
-                pendingIntent = homePendingIntent(QUOTA_ALERT_PENDING_INTENT_REQUEST_CODE),
-                ongoing = false,
-            )
-            AlertLevel.Limit -> NotificationRequest(
-                notificationId = quotaAlertNotificationId(event),
-                channelId = NotificationChannels.QUOTA_ALERTS_CHANNEL_ID,
-                title = NotificationText(resourceId = R.string.notification_alert_limit_title),
-                body = NotificationText(resourceId = R.string.notification_alert_limit_body),
-                pendingIntent = homePendingIntent(QUOTA_ALERT_PENDING_INTENT_REQUEST_CODE),
-                ongoing = false,
-            )
-        }
+                )
+                AlertLevel.Limit -> NotificationText(resourceId = R.string.notification_alert_limit_body)
+            },
+            pendingIntent = homePendingIntent(QUOTA_ALERT_PENDING_INTENT_REQUEST_CODE),
+            ongoing = false,
+        )
 
     private fun accountErrorRequest(
         state: CurrentQuotaState,

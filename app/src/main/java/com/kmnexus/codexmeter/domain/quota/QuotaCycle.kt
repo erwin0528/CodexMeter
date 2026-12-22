@@ -9,6 +9,6 @@ import java.time.Instant
  */
 fun isSameQuotaCycle(a: Instant, b: Instant): Boolean = Duration.between(a, b).abs() < RESET_JITTER
 
-// 比官方的誤差大得多，又比最短的額度週期（5 小時）小得多
+// 比官方的誤差大得多，又比常見最短的額度週期（5 小時）小得多
 private const val RESET_JITTER_MINUTES = 5L
 private val RESET_JITTER: Duration = Duration.ofMinutes(RESET_JITTER_MINUTES)

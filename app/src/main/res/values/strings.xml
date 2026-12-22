@@ -251,10 +251,8 @@
     <string name="notification_status_body_auth_required">Log in again to refresh quota.</string>
     <string name="notification_status_body_error">Showing last known quota after a refresh failure.</string>
     <string name="notification_status_body_no_data">No quota data yet.</string>
-    <string name="notification_alert_warning_title_percent_format">Quota tight: %1$s left</string>
-    <string name="notification_alert_warning_body">Primary quota remaining is near the tight threshold.</string>
-    <string name="notification_alert_limit_title">Quota exhausted</string>
-    <string name="notification_alert_limit_body">Primary quota has reached the limit.</string>
+    <string name="notification_alert_warning_body_percent_format">Quota tight: %1$s left</string>
+    <string name="notification_alert_limit_body">Quota exhausted</string>
     <string name="notification_account_error_title">Account needs attention</string>
     <string name="notification_account_error_body_auth_required">Log in again to keep quota refresh working.</string>
     <string name="notification_account_error_body_refresh_failed">Recent refresh failed. Last known quota remains visible.</string>
