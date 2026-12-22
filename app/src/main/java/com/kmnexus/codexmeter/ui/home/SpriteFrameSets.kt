@@ -9,7 +9,8 @@ private const val SHEET_CELL = 160
 /**
  * 胖胖貓：阿蝕用 Gemini 畫的第二套貓（胖橘貓、炭黑貓、深色模式發光線稿貓），純側面。
  * 一列 19 格、每格 160×160、腳底貼齊底部（tools/cutchubby.py 產生）：
- * 0～3 走路循環，4 貼地伸懶腰、5 目前沒用到、6 站、7 低頭吃、8 吃飽瞇眼、9 側坐、10 蜷著睡、11 被摸開心；
+ * 0～3 走路循環，4 貼地伸懶腰、5 目前沒用到、6 站、7 低頭吃、8 站著瞇眼笑、9 側坐、10 蜷著睡、
+ * 11 被摸開心（目前沒用到：橘貓畫成站的、黑貓畫成坐的，拿來換表情身體會跳）；
  * 12～18 是 Muse 補畫的蓄力、騰空、落地、母雞蹲、趴平、理毛、被拎起來。
  */
 internal object ChubbyFrame : SpriteFrames {
@@ -44,7 +45,7 @@ internal object ChubbyFrame : SpriteFrames {
 
     private val poses = mapOf(
         CatActivity.Stretch to STRETCH,
-        CatActivity.Stand to STAND,
+        CatActivity.Sit to SIT,
         CatActivity.Eat to EAT,
         CatActivity.Sleep to SLEEP,
         CatActivity.Crouch to CROUCH,
@@ -59,15 +60,15 @@ internal object ChubbyFrame : SpriteFrames {
     override fun pick(activity: CatActivity, stride: Float, t: Float, purring: Boolean): Int = when {
         // 一個步伐相位（0～1）走完四格：步伐跟著實際移動距離，走多快腳就換多快
         activity.isWalking() -> WALK_FIRST + walkFrame(stride, WALK_FRAMES)
-        purring && activity in PETTABLE -> TAP
-        else -> poses[activity] ?: idle(t)
+        activity == CatActivity.Stand -> stand(t, purring)
+        else -> poses[activity] ?: SIT
     }
 
-    // 坐著每 6 秒瞇眼笑一下（0.9 秒），其他時間乖乖坐好
-    private fun idle(t: Float): Int = when {
-        !t.isFinite() || t < 0f -> SIT
-        t % SMILE_PERIOD > SMILE_PERIOD - SMILE_SECONDS -> HAPPY
-        else -> SIT
+    // 瞇眼笑那張畫的是站姿，只能從站著換過去；坐著、趴著換成它，整隻貓會突然站起來。
+    // 站著被摸就笑，平常每 6 秒笑一下（0.9 秒）
+    private fun stand(t: Float, purring: Boolean): Int {
+        val smiling = t.isFinite() && t >= 0f && t % SMILE_PERIOD > SMILE_PERIOD - SMILE_SECONDS
+        return if (purring || smiling) HAPPY else STAND
     }
 
     private const val STRIDE_RATE = 0.5f
@@ -105,8 +106,8 @@ internal object MaineCoonFrame : SpriteFrames {
         CatActivity.Sit to SIT,
         CatActivity.Sleep to SLEEP,
         CatActivity.Crouch to CROUCH,
-        // 沒有專門的伸懶腰：前低後高的落地那格最接近真貓伸懶腰
-        CatActivity.Stretch to LAND,
+        // 沒有專門的伸懶腰：落地那格後腳懸空，撐著 1.6 秒會像倒立，補圖之前先站著
+        CatActivity.Stretch to STAND,
         CatActivity.Air to AIR,
         CatActivity.Land to LAND,
         // 沒有專門的被拎起來：四腳離地的只有騰空那格
@@ -118,15 +119,13 @@ internal object MaineCoonFrame : SpriteFrames {
 
     override fun pick(activity: CatActivity, stride: Float, t: Float, purring: Boolean): Int = when {
         activity.isWalking() -> walkFrame(stride, WALK_FRAMES)
-        purring && activity in PETTABLE -> PET
+        // 被摸那張畫的是站姿，坐著、趴著換過去會突然站起來
+        purring && activity == CatActivity.Stand -> PET
         else -> poses[activity] ?: STAND
     }
 
     private const val STRIDE_RATE = 0.8f
 }
-
-/** 停著休息、被摸會換成開心表情的動作。 */
-private val PETTABLE = setOf(CatActivity.Sit, CatActivity.Loaf, CatActivity.Lie)
 
 private fun CatActivity.isWalking(): Boolean = this == CatActivity.Walk || this == CatActivity.Trot
 
