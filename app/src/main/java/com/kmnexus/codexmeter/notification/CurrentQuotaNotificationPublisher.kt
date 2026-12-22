@@ -8,6 +8,7 @@ import com.kmnexus.codexmeter.domain.currency.withConvertedBalance
 import com.kmnexus.codexmeter.domain.model.QuotaWindowId
 import com.kmnexus.codexmeter.domain.quota.CurrentQuotaState
 import com.kmnexus.codexmeter.domain.settings.NotificationPreferenceReader
+import com.kmnexus.codexmeter.domain.settings.defaultAlertWindowId
 import com.kmnexus.codexmeter.refresh.CurrentQuotaStatePublisher
 import com.kmnexus.codexmeter.refresh.PerAccountQuotaEffectPublisher
 import java.time.Clock
@@ -194,13 +195,16 @@ class NotificationPreferenceQuotaAlertWindowReader(
     override suspend fun enabledWindowIds(state: CurrentQuotaState): Set<QuotaWindowId> {
         val account = state.account ?: return emptySet()
         val preferences = notificationPreferenceReader.notificationPreferences()
-        return state.snapshot?.windows.orEmpty()
+        val windows = state.snapshot?.windows.orEmpty()
+        val defaultWindowId = windows.defaultAlertWindowId()
+        return windows
             .map { it.windowId }
             .filter { windowId ->
                 preferences.isQuotaAlertEnabled(
                     providerId = account.providerId,
                     localAccountId = account.localAccountId,
                     windowId = windowId,
+                    defaultWindowId = defaultWindowId,
                 )
             }
             .toSet()

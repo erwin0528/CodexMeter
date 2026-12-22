@@ -4,6 +4,7 @@ import android.app.PendingIntent
 import android.content.Context
 import com.kmnexus.codexmeter.R
 import com.kmnexus.codexmeter.domain.quota.CurrentQuotaState
+import com.kmnexus.codexmeter.domain.quota.isSameQuotaCycle
 import com.kmnexus.codexmeter.notification.NotificationChannels
 import com.kmnexus.codexmeter.notification.NotificationPendingIntentMetadata
 import com.kmnexus.codexmeter.notification.NotificationRequest
@@ -59,7 +60,8 @@ class UseItReminderPublisher(
         val main = row.main ?: return
         val resetAt = main.resetAtEpochMillis ?: return
         val remaining = main.percent ?: return
-        if (store.lastRemindedResetAt(accountId) == resetAt) return
+        val lastReminded = store.lastRemindedResetAt(accountId)?.let(Instant::ofEpochMilli)
+        if (lastReminded != null && isSameQuotaCycle(lastReminded, Instant.ofEpochMilli(resetAt))) return
 
         val notificationId = NOTIFICATION_ID_BASE + (accountId.hashCode() and 0x3FF)
         sink.post(

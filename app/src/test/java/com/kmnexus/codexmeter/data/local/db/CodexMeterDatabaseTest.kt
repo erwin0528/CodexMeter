@@ -311,11 +311,10 @@ class CodexMeterDatabaseTest {
                 ),
             )
 
-            val alertState = db.alertStateDao().getByDedupeKey(
+            val alertState = db.alertStateDao().getLatestNotified(
                 providerId = "codex",
                 localAccountId = "local",
                 windowId = "five_hour",
-                resetAt = "2026-05-22T05:00:00Z",
                 threshold = 90.0,
             )
 

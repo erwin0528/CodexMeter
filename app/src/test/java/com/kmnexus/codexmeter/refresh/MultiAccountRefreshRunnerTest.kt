@@ -14,6 +14,7 @@ import com.kmnexus.codexmeter.domain.refresh.RefreshTrigger
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -76,6 +77,32 @@ class MultiAccountRefreshRunnerTest {
         assertEquals(5_000L, startedAt["gemini-b"])
         assertEquals(0L, startedAt["codex-a"])
         assertEquals(0L, startedAt["codex-b"])
+    }
+
+    @Test
+    fun `one provider throwing does not stop the other accounts`() = runTest {
+        val provider = CompositeRefreshProvider(
+            mapOf(
+                ProviderId("claude") to RefreshProvider { _, _ -> error("unexpected") },
+                ProviderId("codex") to RefreshProvider { _, _ ->
+                    delay(1_000)
+                    ProviderRefreshResult.Failure(QuotaError.Network(diagnosticsDigest = "codex_finished"))
+                },
+            ),
+        )
+
+        val results = MultiAccountRefreshRunner(refreshCoordinator = coordinator(provider)).refresh(
+            accounts = listOf(
+                account("claude-a", AccountStatus.Active, providerId = "claude"),
+                account("codex-a", AccountStatus.Active),
+            ),
+            trigger = RefreshTrigger.Periodic,
+        )
+
+        assertEquals(
+            listOf("provider_unexpected_error_claude", "codex_finished"),
+            results.map { (it as RefreshResult.Failure).error.diagnosticsDigest },
+        )
     }
 
     private fun coordinator(provider: RefreshProvider): RefreshCoordinator =

@@ -390,6 +390,7 @@ class AccountViewModelTest {
         // user enables it, but the row itself must survive so it can be toggled.
         val sonnetToggle = uiAccount.alertToggles.single { it.windowId == "claude_7d_sonnet_window" }
         assertEquals(R.string.window_label_7d_sonnet, sonnetToggle.labelResId)
+        assertEquals(listOf("claude_5h_window"), uiAccount.alertToggles.filter { it.enabled }.map { it.windowId })
     }
 
     @Test

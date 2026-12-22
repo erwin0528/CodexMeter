@@ -32,6 +32,7 @@ import com.kmnexus.codexmeter.domain.currency.withConvertedBalance
 import com.kmnexus.codexmeter.ui.quota.formatProviderBalance
 import com.kmnexus.codexmeter.domain.settings.NotificationPreferenceStore
 import com.kmnexus.codexmeter.domain.settings.NotificationPreferences
+import com.kmnexus.codexmeter.domain.settings.defaultAlertWindowId
 import com.kmnexus.codexmeter.ui.providerPlanDisplayName
 import com.kmnexus.codexmeter.ui.quota.quotaWindowLabelRes
 import java.time.Instant
@@ -615,6 +616,7 @@ class AccountViewModel(
                     providerId = providerId,
                     localAccountId = localAccountId,
                     windowId = window.windowId,
+                    defaultWindowId = snapshot?.windows.orEmpty().defaultAlertWindowId(),
                 ),
             )
         }

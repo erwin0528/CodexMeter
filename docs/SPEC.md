@@ -910,7 +910,8 @@ Rules:
 
 - Any alert-enabled account quota window can trigger threshold alerts.
 - Alert de-duplication key: `(providerId, localAccountId, windowId, resetAt, threshold)`.
-- A reset time change allows alerts again.
+- A reset time change allows alerts again; differences under 5 minutes are provider jitter and count as the same window.
+- Until the user changes a toggle, the default alert window is `five_hour` when present, otherwise the provider's primary non-balance window.
 - Increasing remaining quota above a threshold does not spam a new alert for the same reset window.
 - Missing percent or missing reset time suppresses alerts.
 - User can adjust caution/warning thresholds, but caution remaining percent must stay higher than warning remaining percent; limit remains fixed at 0%.
@@ -925,7 +926,7 @@ Required tests:
 - 10% left creates one event per reset window.
 - 0% left creates one event per reset window.
 - Duplicate refresh below or at the same remaining-percent threshold does not create duplicate event.
-- Reset timestamp change allows a new event.
+- Reset timestamp change allows a new event; jitter under 5 minutes does not.
 - Disabled or missing alert window creates no event.
 
 ### 11.2 Notification channels
