@@ -52,6 +52,7 @@ import com.kmnexus.codexmeter.domain.model.ProviderAccount
 import com.kmnexus.codexmeter.domain.model.ProviderAccountId
 import com.kmnexus.codexmeter.domain.model.ProviderId
 import com.kmnexus.codexmeter.domain.model.RefreshAttemptId
+import com.kmnexus.codexmeter.domain.muse.MuseReadingInbox
 import com.kmnexus.codexmeter.domain.quota.CurrentQuotaStateFactory
 import com.kmnexus.codexmeter.domain.refresh.RefreshTrigger
 import com.kmnexus.codexmeter.domain.settings.NotificationPreferenceStore
@@ -112,6 +113,8 @@ import com.kmnexus.codexmeter.providers.kimi.network.KimiQuotaClient
 import com.kmnexus.codexmeter.providers.kimicode.KimiCodeRefreshProvider
 import com.kmnexus.codexmeter.providers.kimicode.auth.KimiCodeSessionImporter
 import com.kmnexus.codexmeter.providers.kimicode.network.KimiCodeUsageClient
+import com.kmnexus.codexmeter.providers.muse.MuseReadingRecorder
+import com.kmnexus.codexmeter.providers.muse.MuseRefreshProvider
 import com.kmnexus.codexmeter.providers.zaibalance.ZaiBalanceRefreshProvider
 import com.kmnexus.codexmeter.providers.zaibalance.auth.ZaiBalanceSessionImporter
 import com.kmnexus.codexmeter.providers.zaibalance.network.ZaiBalanceClient
@@ -220,6 +223,10 @@ class AppContainer private constructor(
      */
     val republishCurrentState: suspend () -> Unit = {},
 ) {
+    /** 收 Muse 用量的入口；建立 container 時接好。 */
+    lateinit var museReadingInbox: MuseReadingInbox
+        private set
+
     internal var debugFixtureBridge: DebugFixtureBridge? = null
         private set
 
@@ -279,7 +286,7 @@ class AppContainer private constructor(
                 fetch = { exchangeRateClient.fetchRates(clock.instant()) },
             )
             val defaultAccountDisplayName = appContext.getString(R.string.account_default_display_name)
-            val currentQuotaStateFactory = CurrentQuotaStateFactory()
+            val currentQuotaStateFactory = CurrentQuotaStateFactory(limitsFor = ProviderRegistry::freshnessFor)
             val widgetQuotaStateRepository = WidgetQuotaStateRepository(
                 providerAccountDao = database.providerAccountDao(),
                 quotaSnapshotDao = database.quotaSnapshotDao(),
@@ -417,6 +424,7 @@ class AppContainer private constructor(
                 billingFetcher = GrokBillingFetcher(grokBillingClient::fetchBilling),
                 clock = clock,
             )
+            val museRefreshProvider = MuseRefreshProvider()
             val compositeRefreshProvider = CompositeRefreshProvider(
                 providers = mapOf(
                     ProviderId("codex") to codexRefreshProvider,
@@ -431,6 +439,7 @@ class AppContainer private constructor(
                     ProviderId("claude") to claudeRefreshProvider,
                     ProviderId("antigravity") to antigravityRefreshProvider,
                     ProviderId("grok") to grokRefreshProvider,
+                    ProviderRegistry.MUSE to museRefreshProvider,
                 ),
             )
             val deepseekSessionImporter = DeepSeekSessionImporter(
@@ -619,6 +628,8 @@ class AppContainer private constructor(
                     providerAccountDao = database.providerAccountDao(),
                     quotaSnapshotDao = database.quotaSnapshotDao(),
                     currentAccountReader = currentAccountPreferences,
+                    limitsFor = ProviderRegistry::freshnessFor,
+                    clock = clock,
                 ),
                 accountDeletionRepository = AccountDeletionRepository(
                     database = database,
@@ -647,7 +658,20 @@ class AppContainer private constructor(
                 exchangeRateRefresher = ExchangeRateRefresher { exchangeRateRepository.refreshIfStale(clock.instant()) },
                 updatePreferences = updatePreferences,
                 appUpdateNotifier = appUpdateNotifier,
-            )
+            ).apply {
+                museReadingInbox = MuseReadingRecorder(
+                    accounts = RoomMuseAccountStore(
+                        accountDao = database.providerAccountDao(),
+                        snapshotDao = database.quotaSnapshotDao(),
+                        currentAccountStore = currentAccountPreferences,
+                        stateGuard = sharedStateGuard,
+                        notificationTargetBoundary = notificationTargetBoundary,
+                        clock = clock,
+                    ),
+                    provider = museRefreshProvider,
+                    refresh = { account -> refreshCoordinator.refresh(account, RefreshTrigger.Manual) },
+                )
+            }
         }
 
         private fun fromDatabase(
@@ -871,6 +895,7 @@ class AppContainer private constructor(
                 attemptIdProvider = AttemptIdProvider {
                     RefreshAttemptId("periodic-${UUID.randomUUID()}")
                 },
+                currentQuotaStateFactory = currentQuotaStateFactory,
                 currentQuotaStatePublisher = notificationOnlyPublisher,
                 primaryQuotaWindowPreferenceReader = primaryQuotaWindowPreferences,
                 clock = clock,

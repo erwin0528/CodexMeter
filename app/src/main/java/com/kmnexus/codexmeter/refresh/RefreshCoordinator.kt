@@ -140,6 +140,8 @@ class RefreshCoordinator(
                 error = providerResult.error,
                 epoch = epoch,
             )
+
+            ProviderRefreshResult.NoNewData -> publishUnchanged(account = account, epoch = epoch)
         }
     }
 
@@ -150,6 +152,21 @@ class RefreshCoordinator(
         val until = (latest.finishedAt ?: latest.startedAt)
             .plus(Duration.ofMinutes(QuotaError.RateLimited.BACKOFF_MINUTES))
         return now.isBefore(until)
+    }
+
+    /**
+     * 沒有新數字不是失敗也不是成功：不留刷新紀錄（記成失敗會累積到跳通知），
+     * 只重發現有的狀態，讓畫面和小工具跟著時間變舊。
+     */
+    private suspend fun publishUnchanged(account: ProviderAccount, epoch: SnapshotEpoch): RefreshResult.NoNewData {
+        val latestSnapshot = snapshotStore.latestFor(account)
+        publishCurrentState(
+            account = account,
+            latestSnapshot = latestSnapshot,
+            latestAttempt = attemptStore.latestFor(account),
+            epoch = epoch,
+        )
+        return RefreshResult.NoNewData(lastKnownGood = latestSnapshot)
     }
 
     private suspend fun recordSuccess(
@@ -237,7 +254,7 @@ class RefreshCoordinator(
     private suspend fun publishCurrentState(
         account: ProviderAccount,
         latestSnapshot: QuotaSnapshot?,
-        latestAttempt: RefreshAttempt,
+        latestAttempt: RefreshAttempt?,
         epoch: SnapshotEpoch,
     ) {
         if (!accountStatusStore.existsAndNotDeleted(account)) return
@@ -304,6 +321,9 @@ fun interface RefreshProvider {
 sealed interface ProviderRefreshResult {
     data class Success(val snapshot: QuotaSnapshot) : ProviderRefreshResult
     data class Failure(val error: QuotaError) : ProviderRefreshResult
+
+    /** 這家不是自己抓的，這一輪沒有人給新數字。 */
+    data object NoNewData : ProviderRefreshResult
 }
 
 interface SnapshotStore {
@@ -348,4 +368,7 @@ sealed interface RefreshResult {
         val error: QuotaError,
         val lastKnownGood: QuotaSnapshot?,
     ) : RefreshResult
+
+    /** 沒有新資料：背景刷新判斷要不要重試時不算這一家。 */
+    data class NoNewData(val lastKnownGood: QuotaSnapshot?) : RefreshResult
 }

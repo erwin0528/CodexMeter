@@ -119,6 +119,9 @@ data class AccountItemUi(
     val quotaSummaries: List<AccountQuotaSummaryUi>,
     val modelFamilies: List<AccountModelFamilyUi> = emptyList(),
     @param:DrawableRes val providerIconResId: Int? = null,
+    /** 沒有登入這回事的 AI（Muse）：「重新登入」換成「更新數字」。 */
+    val isSelfReported: Boolean = false,
+    val staleAfter: java.time.Duration = com.kmnexus.codexmeter.domain.quota.DataFreshness.STALE_AFTER,
 )
 
 data class AccountDeleteConfirmationUi(
@@ -513,6 +516,8 @@ class AccountViewModel(
             quotaSummaries = buildQuotaSummaries(latestQuotaSnapshot),
             modelFamilies = buildModelFamilies(providerId, latestQuotaSnapshot),
             providerIconResId = ProviderRegistry.iconFor(providerId),
+            isSelfReported = ProviderRegistry.isSelfReported(providerId),
+            staleAfter = ProviderRegistry.freshnessFor(providerId).staleAfter,
         )
     }
 

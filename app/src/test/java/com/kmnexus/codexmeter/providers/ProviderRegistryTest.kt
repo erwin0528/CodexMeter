@@ -1,6 +1,8 @@
 package com.kmnexus.codexmeter.providers
 
 import com.kmnexus.codexmeter.domain.model.ProviderId
+import com.kmnexus.codexmeter.domain.quota.QuotaFreshnessLimits
+import java.time.Duration
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -90,5 +92,27 @@ class ProviderRegistryTest {
     fun displayNameAndIcon_fallBackForUnknownProvider() {
         assertEquals("retired_provider", ProviderRegistry.displayNameFor(ProviderId("retired_provider")))
         assertNull(ProviderRegistry.iconFor(ProviderId("retired_provider")))
+    }
+
+    @Test
+    fun museProvider_isSelfReportedAndSitsAfterMiniMax() {
+        val config = ProviderRegistry.configFor(ProviderRegistry.MUSE)
+        assertEquals("Muse", config.displayName)
+        assertEquals(ProviderAuthKind.SelfReport, config.authKind)
+        assertFalse(config.isDefault)
+        val ids = ProviderRegistry.all.map { it.providerId }
+        assertEquals(ids.indexOf(ProviderRegistry.MINIMAX) + 1, ids.indexOf(ProviderRegistry.MUSE))
+    }
+
+    @Test
+    fun onlyMuseUsesItsOwnFreshnessLimits() {
+        ProviderRegistry.all.filterNot { it.providerId == ProviderRegistry.MUSE }.forEach {
+            assertEquals(QuotaFreshnessLimits.DEFAULT, ProviderRegistry.freshnessFor(it.providerId))
+            assertFalse(ProviderRegistry.isSelfReported(it.providerId))
+        }
+        assertTrue(ProviderRegistry.isSelfReported(ProviderRegistry.MUSE))
+        assertEquals(Duration.ofHours(26), ProviderRegistry.freshnessFor(ProviderRegistry.MUSE).staleAfter)
+        assertEquals(QuotaFreshnessLimits.DEFAULT, ProviderRegistry.freshnessFor(ProviderId("retired_provider")))
+        assertEquals(QuotaFreshnessLimits.DEFAULT, ProviderRegistry.freshnessFor(null))
     }
 }

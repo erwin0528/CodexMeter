@@ -600,6 +600,8 @@ private fun String.toQuotaSnapshotSource(): QuotaSnapshotSource =
         "manualRefresh" -> QuotaSnapshotSource.ManualRefresh
         "widgetRefresh" -> QuotaSnapshotSource.WidgetRefresh
         "appOpenRefresh" -> QuotaSnapshotSource.AppOpenRefresh
+        "sharedText" -> QuotaSnapshotSource.SharedText
+        "manualEntry" -> QuotaSnapshotSource.ManualEntry
         else -> runCatching { QuotaSnapshotSource.valueOf(this) }.getOrDefault(QuotaSnapshotSource.BackgroundRefresh)
     }
 
@@ -615,6 +617,8 @@ private fun QuotaSnapshotSource.storageName(): String =
         QuotaSnapshotSource.ApiKeyImport -> "apiKeyImport"
         QuotaSnapshotSource.CookieAuth -> "cookieAuth"
         QuotaSnapshotSource.OAuthPkceLogin -> "oauthPkceLogin"
+        QuotaSnapshotSource.SharedText -> "sharedText"
+        QuotaSnapshotSource.ManualEntry -> "manualEntry"
     }
 
 private fun RefreshTrigger.storageName(): String =

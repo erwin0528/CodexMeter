@@ -51,7 +51,7 @@ class UseItReminderPublisher(
         val now = clock.instant()
         loader.loadOverview()
             .mapNotNull { it.toOverviewRow() }
-            .filter { UseItAdvisor.isExpiringUnused(it, now) }
+            .filter { it.isRecentEnoughToRemind(now) && UseItAdvisor.isExpiringUnused(it, now) }
             .forEach { row -> remind(row) }
     }
 

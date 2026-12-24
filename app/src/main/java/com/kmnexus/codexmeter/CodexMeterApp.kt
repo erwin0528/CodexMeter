@@ -33,6 +33,7 @@ import com.kmnexus.codexmeter.domain.update.AppUpdateCheckUseCase
 import com.kmnexus.codexmeter.domain.update.AppUpdateDownloadUseCase
 import com.kmnexus.codexmeter.domain.update.AppUpdateNotifier
 import com.kmnexus.codexmeter.domain.update.UpdatePreferenceStore
+import com.kmnexus.codexmeter.providers.ProviderRegistry
 import com.kmnexus.codexmeter.refresh.ExchangeRateRefresher
 import com.kmnexus.codexmeter.refresh.QuotaRefreshDependenciesProvider
 import com.kmnexus.codexmeter.refresh.RefreshCoordinator
@@ -174,6 +175,9 @@ class CodexMeterApp :
     val exchangeRateReader: ExchangeRateReader
         get() = appContainer.exchangeRateRepository
 
+    val museReadingInbox: com.kmnexus.codexmeter.domain.muse.MuseReadingInbox
+        get() = appContainer.museReadingInbox
+
     val notificationWindowChoicesLoader: NotificationWindowChoicesLoader
         get() = appContainer.notificationWindowChoicesLoader
 
@@ -229,7 +233,11 @@ class CodexMeterApp :
     override suspend fun isWidgetTickDue(): Boolean =
         WidgetRefreshTick.isDue(
             intervalMinutes = refreshIntervalMinutes(),
-            newestFetchedAt = widgetOverviewLoader.loadOverview().mapNotNull { it.updatedAt }.maxOrNull(),
+            newestFetchedAt = widgetOverviewLoader.loadOverview()
+                // 剛分享一筆 Muse 不代表其他家也剛抓過
+                .filterNot { row -> ProviderRegistry.isSelfReported(row.providerId?.let(::ProviderId)) }
+                .mapNotNull { it.updatedAt }
+                .maxOrNull(),
             now = Instant.now(),
         )
 

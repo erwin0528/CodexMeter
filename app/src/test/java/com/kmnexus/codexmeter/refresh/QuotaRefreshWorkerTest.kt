@@ -65,6 +65,29 @@ class QuotaRefreshWorkerTest {
         assertEquals(QuotaRefreshWorkerOutcome.Success, outcome)
     }
 
+    // Muse 沒有新資料時不算成功也不算失敗：不能擋掉別家的重試，自己一個也不該一直重試
+    @Test
+    fun `an account with no new data does not change the outcome for the others`() = runTest {
+        suspend fun outcome(vararg accounts: String): QuotaRefreshWorkerOutcome {
+            val provider = RefreshProvider { account, _ ->
+                if (account.localAccountId.value == "muse") {
+                    ProviderRefreshResult.NoNewData
+                } else {
+                    ProviderRefreshResult.Failure(QuotaError.Network(diagnosticsDigest = "safe"))
+                }
+            }
+            return QuotaRefreshWorkerOutcome.fromDependencies(
+                RecordingRefreshDependenciesProvider(
+                    accounts = accounts.map(::account),
+                    refreshCoordinator = coordinator(provider),
+                ),
+            )
+        }
+
+        assertEquals(QuotaRefreshWorkerOutcome.Success, outcome("muse"))
+        assertEquals(QuotaRefreshWorkerOutcome.Retry, outcome("muse", "broken"))
+    }
+
     @Test
     fun `retries stop after two so backoff never outgrows the periodic interval`() {
         assertTrue(QuotaRefreshWorkerOutcome.canRetry(runAttemptCount = 0))

@@ -1,5 +1,6 @@
 package com.kmnexus.codexmeter.ui.home
 
+import androidx.annotation.StringRes
 import com.kmnexus.codexmeter.domain.theme.CatStyle
 import androidx.compose.runtime.CompositionLocalProvider
 import com.kmnexus.codexmeter.ui.LocalNow
@@ -66,6 +67,7 @@ import com.kmnexus.codexmeter.domain.currency.CurrencyPreferenceReader
 import com.kmnexus.codexmeter.domain.model.LocalAccountId
 import com.kmnexus.codexmeter.domain.model.ProviderId
 import com.kmnexus.codexmeter.domain.settings.NotificationPreferenceReader
+import com.kmnexus.codexmeter.providers.ProviderRegistry
 import com.kmnexus.codexmeter.ui.motion.rememberCodexMeterAnimatorsEnabled
 import com.kmnexus.codexmeter.ui.theme.CodexMeterShapes
 import com.kmnexus.codexmeter.ui.theme.CodexMeterSpacing
@@ -189,9 +191,10 @@ fun HomeScreen(
                 onLoginClick = onLoginClick,
             )
         } else {
-            val stale = DataFreshness.isStale(uiState.refresh.lastSuccessfulRefreshAt, LocalNow.current())
+            val stale = uiState.isStale(LocalNow.current())
+            val refreshHelps = uiState.isStaleButRefreshable(stale)
             val mascotState =
-                HomeMascotMoodResolver.resolve(uiState.contentStatus, stale, uiState.quotaCards, Instant.now())
+                HomeMascotMoodResolver.resolve(uiState.contentStatus, refreshHelps, uiState.quotaCards, Instant.now())
             HomeMascotCard(
                 modifier = Modifier.catPerch("mascot"),
                 state = mascotState,
@@ -200,7 +203,7 @@ fun HomeScreen(
                 },
                 watch = BlackCatWatch.pick(uiState.accountChoices, uiState.account?.localAccountId),
                 // 登入失效時更新也沒用，開場別叫人下拉
-                stale = stale && !uiState.needsLogin,
+                stale = refreshHelps && !uiState.needsLogin,
                 rateLimited = uiState.errorMessageResId == R.string.error_rate_limited,
             )
             ServiceStatusBanner(providerId = uiState.account?.providerId)
@@ -211,12 +214,15 @@ fun HomeScreen(
                         quotaCards = uiState.quotaCards,
                     )
                 }
-                var showTrendDetail by rememberSaveable { mutableStateOf(false) }
-                Box(modifier = Modifier.catPerch("trend")) {
-                    HomeTrendCard(trend = uiState.trend, onClick = { showTrendDetail = true })
-                }
-                if (showTrendDetail) {
-                    HomeTrendDetailSheet(trend = uiState.trend, onDismiss = { showTrendDetail = false })
+                // 一兩天才一筆的（Muse）畫不出 24 小時趨勢，整張不放
+                if (!ProviderRegistry.isSelfReported(uiState.account?.providerId)) {
+                    var showTrendDetail by rememberSaveable { mutableStateOf(false) }
+                    Box(modifier = Modifier.catPerch("trend")) {
+                        HomeTrendCard(trend = uiState.trend, onClick = { showTrendDetail = true })
+                    }
+                    if (showTrendDetail) {
+                        HomeTrendDetailSheet(trend = uiState.trend, onDismiss = { showTrendDetail = false })
+                    }
                 }
             } else {
                 uiState.loading?.let { loading ->
@@ -237,7 +243,7 @@ fun HomeScreen(
             }
         }
 
-        MuseEntryCard()
+        MuseEntryCard(uiState = uiState)
 
         Spacer(modifier = Modifier.height(CodexMeterSpacing.bottomNavigationClearance))
     }
@@ -246,6 +252,13 @@ fun HomeScreen(
     }
     }
 }
+
+/** 各家的「太舊」門檻不同，一律從這裡判斷，標題、貓和額度卡才會一致。 */
+private fun HomeUiState.isStale(now: Instant): Boolean = DataFreshness.isStale(
+    refresh.lastSuccessfulRefreshAt,
+    now,
+    ProviderRegistry.freshnessFor(account?.providerId).staleAfter,
+)
 
 @Composable
 private fun HomeHeader(
@@ -269,11 +282,11 @@ private fun HomeHeader(
                 val lastSuccess = uiState.refresh.lastSuccessfulRefreshAt
                 val now = LocalNow.current()
                 // 超過 2 小時沒更新：改成琥珀色提醒，別讓舊數字被當成現在的額度
-                val stale = DataFreshness.isStale(lastSuccess, now)
+                val stale = uiState.isStale(now)
                 Text(
                     text = when {
                         stale && !uiState.needsLogin && lastSuccess != null -> stringResource(
-                            R.string.home_stale_hint,
+                            uiState.staleHintResId(),
                             DataFreshness.hoursAgo(lastSuccess, now).toInt(),
                         )
                         uiState.errorMessageResId == null && lastSuccess != null ->
@@ -333,6 +346,18 @@ private fun HomeRefreshIconButton(
         )
     }
 }
+
+/** 靠人回報的（Muse）下拉也沒有新數字，貓不要叫人下拉。 */
+private fun HomeUiState.isStaleButRefreshable(stale: Boolean): Boolean =
+    stale && !ProviderRegistry.isSelfReported(account?.providerId)
+
+@StringRes
+private fun HomeUiState.staleHintResId(): Int =
+    if (ProviderRegistry.isSelfReported(account?.providerId)) {
+        R.string.home_stale_hint_self_report
+    } else {
+        R.string.home_stale_hint
+    }
 
 private fun HomeUiState.quotaAlpha(stale: Boolean): Float = if (stale || needsLogin) STALE_ALPHA else 1f
 

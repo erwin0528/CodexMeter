@@ -55,7 +55,8 @@ private fun windowDurationLabelRes(limitWindowSeconds: Int): Int? = when (limitW
 private fun providerNamedLabelRes(windowId: String): Int = when (windowId) {
     "zai_5h_window", "claude_5h_window", "minimax_interval", "gemini_5h_window" ->
         R.string.account_quota_five_hour_label
-    "zai_weekly_window", "minimax_weekly", "gemini_weekly_window" -> R.string.account_quota_weekly_label
+    "zai_weekly_window", "minimax_weekly", "gemini_weekly_window", "muse_weekly_window" ->
+        R.string.account_quota_weekly_label
     "claude_extra_usage" -> R.string.window_label_extra_usage
     "balance" -> R.string.window_label_balance
     "cursor_plan" -> R.string.window_label_plan

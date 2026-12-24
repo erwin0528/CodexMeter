@@ -209,6 +209,8 @@ fun CodexMeterNavHost(
                 AddAccountEntryMode.WebViewOAuthPkce(providerId)
             com.kmnexus.codexmeter.providers.ProviderAuthKind.DeviceCodeLogin ->
                 AddAccountEntryMode.DeviceCodeLogin(providerId)
+            com.kmnexus.codexmeter.providers.ProviderAuthKind.SelfReport ->
+                return context.startActivity(com.kmnexus.codexmeter.ui.muse.MuseQuotaActivity.intent(context))
         }
         navigateToAddAccount(nextMode)
     }
@@ -236,6 +238,8 @@ fun CodexMeterNavHost(
                     reloginAccountId = localAccountId,
                     expectedProviderAccountId = providerAccountId,
                 )
+            com.kmnexus.codexmeter.providers.ProviderAuthKind.SelfReport ->
+                return context.startActivity(com.kmnexus.codexmeter.ui.muse.MuseQuotaActivity.intent(context))
         }
         navigateToAddAccount(nextMode)
     }

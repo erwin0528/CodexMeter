@@ -1,8 +1,13 @@
 package com.kmnexus.codexmeter.providers
 
 import com.kmnexus.codexmeter.domain.model.ProviderId
+import com.kmnexus.codexmeter.domain.quota.QuotaFreshnessLimits
+import java.time.Duration
 
 object ProviderRegistry {
+    /** 每天回報一次還算新，多留 2 小時給晚一點才問的日子。 */
+    private const val SELF_REPORT_STALE_HOURS = 26L
+
     val CODEX = ProviderId("codex")
     val DEEPSEEK = ProviderId("deepseek")
     val GROK = ProviderId("grok")
@@ -15,6 +20,7 @@ object ProviderRegistry {
     val CLAUDE = ProviderId("claude")
     val ANTIGRAVITY = ProviderId("antigravity")
     val ZAI_BALANCE = ProviderId("zai_balance")
+    val MUSE = ProviderId("muse")
 
     val all: List<ProviderConfig> = listOf(
         ProviderConfig(
@@ -120,6 +126,23 @@ object ProviderRegistry {
             isDefault = false,
         ),
         ProviderConfig(
+            providerId = MUSE,
+            displayName = "Muse",
+            iconResId = com.kmnexus.codexmeter.R.drawable.ic_brand_muse,
+            authKind = ProviderAuthKind.SelfReport,
+            supportsBalance = false,
+            supportsRefill = false,
+            supportsInviteLimitSnooping = false,
+            isDefault = false,
+            // 一兩天才回報一次；每週額度重置後，舊數字就沒有意義
+            freshness = QuotaFreshnessLimits(
+                possiblyStaleAfter = Duration.ofHours(SELF_REPORT_STALE_HOURS),
+                expiredAfter = null,
+                staleAfter = Duration.ofHours(SELF_REPORT_STALE_HOURS),
+                unknownAfterReset = true,
+            ),
+        ),
+        ProviderConfig(
             providerId = ZAI_BALANCE,
             displayName = "z.ai API",
             iconResId = com.kmnexus.codexmeter.R.drawable.ic_brand_zai,
@@ -159,6 +182,13 @@ object ProviderRegistry {
     fun displayNameFor(providerId: ProviderId): String =
         all.firstOrNull { it.providerId == providerId }?.displayName ?: providerId.value
 
+    fun freshnessFor(providerId: ProviderId?): QuotaFreshnessLimits =
+        all.firstOrNull { it.providerId == providerId }?.freshness ?: QuotaFreshnessLimits.DEFAULT
+
+    /** 數字靠使用者回報、app 不會自己去抓的 AI。 */
+    fun isSelfReported(providerId: ProviderId?): Boolean =
+        all.firstOrNull { it.providerId == providerId }?.authKind == ProviderAuthKind.SelfReport
+
     fun defaultProvider(): ProviderConfig = all.first { it.isDefault }
 }
 
@@ -168,6 +198,9 @@ enum class ProviderAuthKind {
     CookieAuth,
     OAuthPkceLogin,
     DeviceCodeLogin,
+
+    /** 不登入、不連線，數字由使用者分享或手動輸入。 */
+    SelfReport,
 }
 
 data class ProviderConfig(
@@ -184,4 +217,6 @@ data class ProviderConfig(
      * 那家 AI 的卡片就不顯示狀態燈。新增網址前先確認它真的回傳 `status.indicator`。
      */
     val statusPageUrl: String? = null,
+    /** 資料放多久算舊；會自動抓的都用預設。 */
+    val freshness: QuotaFreshnessLimits = QuotaFreshnessLimits.DEFAULT,
 )

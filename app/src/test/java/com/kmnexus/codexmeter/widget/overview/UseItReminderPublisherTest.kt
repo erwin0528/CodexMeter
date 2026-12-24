@@ -61,6 +61,15 @@ class UseItReminderPublisherTest {
     }
 
     @Test
+    fun `an old number does not trigger a reminder`() = runTest {
+        val old = state("a", 70, 30).copy(updatedAt = now.minusSeconds(3 * 60 * 60))
+
+        publisher(listOf(old)).publish(dummyState())
+
+        assertTrue(posted.isEmpty())
+    }
+
+    @Test
     fun `reset time jitter within the same window does not remind again but a new window does`() = runTest {
         val first = state("a", 70, 30)
         fun shifted(millis: Long) = first.copy(

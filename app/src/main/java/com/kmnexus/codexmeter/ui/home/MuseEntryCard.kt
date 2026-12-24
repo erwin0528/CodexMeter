@@ -2,8 +2,6 @@
 
 package com.kmnexus.codexmeter.ui.home
 
-import android.content.ActivityNotFoundException
-import android.content.Intent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -19,43 +17,33 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import androidx.core.net.toUri
-import com.kmnexus.codexmeter.R
 import com.kmnexus.codexmeter.ui.components.LiquidGlassSurfaceRole
 import com.kmnexus.codexmeter.ui.components.QmLiquidGlassSurface
+import com.kmnexus.codexmeter.ui.muse.MuseQuotaActivity
 import com.kmnexus.codexmeter.ui.theme.CodexMeterSpacing
 
-/**
- * Muse 測試版入口：點了只是打開 Muse，讓人自己看額度。
- * 不登入、不連線、不抓數字：Meta 服務條款不准未經同意用自動化方式存取（2026-12-22 阿蝕選的做法）。
- * 所以也不登記在 ProviderRegistry；要拿掉就刪這個檔和 HomeScreen 裡那一行。
- */
+/** Muse 不會自己更新，從這裡打開分享／手動輸入的小視窗。 */
 @Composable
-internal fun MuseEntryCard(modifier: Modifier = Modifier) {
+internal fun MuseEntryCard(uiState: HomeUiState, modifier: Modifier = Modifier) {
+    val mode = MuseCardMode.from(uiState) ?: return
     val context = LocalContext.current
     QmLiquidGlassSurface(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(CORNER))
-            .clickable(role = Role.Button) {
-                try {
-                    context.startActivity(Intent(Intent.ACTION_VIEW, MUSE_URL.toUri()))
-                } catch (_: ActivityNotFoundException) {
-                    // 手機上沒有能開網頁的 App：沒東西可開，保持原畫面，不要當掉
-                }
-            },
+            .clickable(role = Role.Button) { context.startActivity(MuseQuotaActivity.intent(context)) },
         role = LiquidGlassSurfaceRole.Card,
         cornerRadius = CORNER,
         contentPadding = PaddingValues(horizontal = CodexMeterSpacing.lg, vertical = CodexMeterSpacing.md),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(CodexMeterSpacing.xs)) {
             Text(
-                text = stringResource(R.string.home_muse_entry_title),
+                text = stringResource(mode.titleResId),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
-                text = stringResource(R.string.home_muse_entry_hint),
+                text = stringResource(mode.hintResId),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -63,5 +51,4 @@ internal fun MuseEntryCard(modifier: Modifier = Modifier) {
     }
 }
 
-private const val MUSE_URL = "https://muse.ai/"
 private val CORNER = 20.dp

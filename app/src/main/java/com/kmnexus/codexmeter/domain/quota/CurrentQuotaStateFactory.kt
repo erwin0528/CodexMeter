@@ -2,6 +2,7 @@ package com.kmnexus.codexmeter.domain.quota
 
 import com.kmnexus.codexmeter.domain.model.AccountStatus
 import com.kmnexus.codexmeter.domain.model.ProviderAccount
+import com.kmnexus.codexmeter.domain.model.ProviderId
 import com.kmnexus.codexmeter.domain.model.QuotaWindowId
 import com.kmnexus.codexmeter.domain.refresh.QuotaError
 import com.kmnexus.codexmeter.domain.refresh.RefreshAttempt
@@ -10,7 +11,10 @@ import com.kmnexus.codexmeter.domain.settings.DEFAULT_PRIMARY_QUOTA_WINDOW_ID
 import java.time.Duration
 import java.time.Instant
 
-class CurrentQuotaStateFactory {
+class CurrentQuotaStateFactory(
+    /** 各家自己的過期門檻；沒給就全部用預設。 */
+    private val limitsFor: (ProviderId) -> QuotaFreshnessLimits = { QuotaFreshnessLimits.DEFAULT },
+) {
     fun create(
         account: ProviderAccount?,
         latestSnapshot: QuotaSnapshot?,
@@ -32,10 +36,11 @@ class CurrentQuotaStateFactory {
             )
         }
 
-        val snapshot = latestSnapshot?.takeIf { it.belongsTo(account) }
+        val limits = limitsFor(account.providerId)
+        val snapshot = latestSnapshot?.takeIf { it.belongsTo(account) && !limits.isOutdated(it, now) }
         val attempt = latestAttempt?.takeIf { it.belongsTo(account) }
         val primaryWindow = snapshot?.windows?.firstOrNull { it.windowId == primaryWindowId }
-        val freshness = snapshot?.freshnessAt(now) ?: CurrentQuotaFreshness.Unknown
+        val freshness = snapshot?.freshnessAt(now, limits) ?: CurrentQuotaFreshness.Unknown
         val error = when {
             account.status == AccountStatus.NeedsReauth -> QuotaError.AuthRequired(
                 httpStatus = null,
@@ -85,11 +90,12 @@ class CurrentQuotaStateFactory {
             CurrentQuotaFreshness.Expired -> CurrentQuotaStatus.Expired
         }
 
-    private fun QuotaSnapshot.freshnessAt(now: Instant): CurrentQuotaFreshness {
+    private fun QuotaSnapshot.freshnessAt(now: Instant, limits: QuotaFreshnessLimits): CurrentQuotaFreshness {
         val age = Duration.between(fetchedAt, now)
         return when {
-            !age.isNegative && age >= EXPIRED_AFTER -> CurrentQuotaFreshness.Expired
-            age > POSSIBLY_STALE_AFTER -> CurrentQuotaFreshness.PossiblyStale
+            limits.expiredAfter != null && !age.isNegative && age >= limits.expiredAfter ->
+                CurrentQuotaFreshness.Expired
+            age > limits.possiblyStaleAfter -> CurrentQuotaFreshness.PossiblyStale
             else -> CurrentQuotaFreshness.Fresh
         }
     }
@@ -123,8 +129,6 @@ class CurrentQuotaStateFactory {
     companion object {
         val DEFAULT_PRIMARY_WINDOW_ID = DEFAULT_PRIMARY_QUOTA_WINDOW_ID
 
-        private val POSSIBLY_STALE_AFTER = Duration.ofMinutes(30)
-        private val EXPIRED_AFTER = Duration.ofHours(2)
         private val AUTH_REQUIRED_HTTP_STATUSES = setOf(401, 403)
         private val AUTH_REQUIRED_ERROR_CODES = setOf(
             "auth_required",
