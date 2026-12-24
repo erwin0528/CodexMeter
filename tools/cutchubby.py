@@ -1,22 +1,21 @@
-"""把 Gemini 第二套「圓滾側身貓」單張透明圖整理成 App 用的 1 列 12 格套圖。
+"""把 Gemini 第二套「圓滾側身貓」單張透明圖整理成 App 用的 1 列 25 格套圖。
 
 用法：python3 -I tools/cutchubby.py art/gemini/chubby art/muse/chubby <輸出資料夾>
 輸出：cat_chubby_orange.webp、cat_chubby_black.webp、cat_chubby_outline_dark.webp
-第 0～11 格是 Gemini 的圖，第 12～18 格是 Muse 補畫的七個動作（MUSE_POSES）。
-（深色線稿貓多 6 格備用姿勢 alt_*，排在第 19～24 格，共 25 格）
-
-第 0～3 格是走路，第 4 格蹲低、第 5 格拉長（起跳、飛撲用）：Gemini 給的六格走路裡有兩格是
-壓低身體、尾巴甩平的，混在走路裡會一直上下彈，所以抽出來給跳躍用，見 WALK_ORDER。
+格子順序要跟 App 的 ChubbyFrame 一致：
+0～7 走路、8 伸懶腰（Muse）、9～14 是 POSES（Gemini）、15～21 是 MUSE_POSES（Muse）、
+22～24 是坐著、母雞蹲、趴平的瞇眼笑臉。
+深色線稿貓多 7 格備用姿勢（alt_* 六張＋備用坐姿的笑臉），排在第 25～31 格，共 32 格。
 
 處理：
 1. 去掉貼在圖邊的小碎塊（隔壁那隻貓的尾巴尖）。
 2. 把夾在腿縫、尾巴圈裡的白色背景洞挖掉（Gemini 去背只去外圈）。
-3. 走路第 5 張、低頭吃的原圖尾巴尖被切平，拿同一隻貓第 0 張的尾巴補上。
-4. 三種顏色用同一個縮放比例，每格 160×160，腳底貼齊格子底部；
-   水平用「身體重心」對齊格子中線，走路六格換來換去身體不會左右跳。
-5. 黑貓、線稿貓原稿的六張走路，後腳姿勢全都一樣（沒有交換），走起來像用滑的。
-   所以走路四格的上半身用自己的第 0 張，腿接橘貓的：黑貓換成黑毛色，線稿貓用 glow_lines 轉線條。
-6. Muse 的七格只有橘貓、黑貓；線稿版由 glow_lines 從橘貓那張的描邊轉出來，線才會一樣粗。
+3. 低頭吃的原圖尾巴尖被切平，拿同一隻貓走路第 0 張的尾巴補上。
+4. 三種顏色用同一個縮放比例，每格 160×160，腳底貼齊格子底部，水平用「身體重心」對齊格子中線。
+5. 走路八格：上半身都用站姿那張，停下來頭才不會突然變大；肚子和腿由 walkcycle.py 畫，
+   著地的腳每格退的距離一樣，走起來才不會滑。黑貓、線稿貓的腿從橘貓那版換色。
+6. Muse 的圖只有橘貓、黑貓；線稿版由 glow_lines 從橘貓那張的描邊轉出來，線才會一樣粗。
+7. 笑臉由 squint.py 從同一格改眼睛，身體不動，被摸時才不會跳。
 """
 import sys
 from pathlib import Path
@@ -25,39 +24,52 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # 用 -I 執行時不會自動找同資料夾的檔案
+import walkcycle  # noqa: E402
+from squint import squint  # noqa: E402
+
 CELL = 160
 MARGIN = 2
 POSES = [
     "stand_idle", "eat_bowl", "eat_happy", "sit_idle", "sleep_curled", "tap_react",
 ]
-# 每種顏色壓低身體的是不同張：前 4 張走路（身高、尾巴一致），再來蹲低、拉長
-WALK_ORDER = {
-    # 橘貓的順序是照落腳排的：近後腳、近前腳、遠後腳、遠前腳輪流往前
-    "orange": [0, 5, 2, 3, 4, 1],
-    "black_flow": [0, 2, 3, 5, 4, 1],
-    "outline_dark": [0, 1, 3, 5, 4, 2],
-}
-WALK_FRAMES = 4  # 上面每一列的前幾張是走路循環
+# 原圖縮到格子大小的比例；三種顏色、所有姿勢共用，改了整套貓的大小都會變
+SCALE = 0.5940737254395121
 # Muse 補畫的動作，以及要縮到原圖幾倍才跟站姿同一隻貓（以身體面積抓的，原圖是 800×640）
 MUSE_POSES = {
-    "crouch": 0.216, "air": 0.225, "land": 0.22, "loaf": 0.23, "lie": 0.25, "groom": 0.219, "held": 0.255,
+    "stretch": 0.245, "crouch": 0.216, "air": 0.225, "land": 0.22, "loaf": 0.23, "lie": 0.25, "groom": 0.219, "held": 0.255,
 }
 # 只有深色線稿貓有備用姿勢（站、吃、吃飽、坐、睡、被摸各一張），接在最後面
 ALT_FRAMES = ["alt_" + n for n in POSES]
 # 尾巴被切掉的圖：(從第 0 張的哪一列, 接到這張的哪一列)，兩列都在尾巴最細、最靠左的地方
 TAIL_FIX = {
-    ("orange", "walk_5"): (72, 68), ("black_flow", "walk_5"): (72, 66),
     ("orange", "eat_bowl"): (75, 80), ("black_flow", "eat_bowl"): (71, 76),
 }
-# 走路的腿要借橘貓的顏色；接縫在格子第 LEG_SEAM 列（下巴以下、腿根以上），上下各 SEAM_BLEND 列慢慢混過去
-BORROW_LEGS = {"black_flow", "outline_dark"}
-LEG_SEAM = 111
-SEAM_BLEND = 3
 # 橘毛亮度換成黑貓毛色的對照：描邊、遠側的腳、身體（白胸毛也當身體）
 INK_LUM = [0, 45, 75, 118, 140, 165, 255]
 INK_RGB = [(9, 10, 15), (12, 13, 18), (24, 26, 33), (37, 39, 48), (41, 43, 53), (52, 55, 67), (52, 55, 67)]
 VARIANTS = {"orange": "orange", "black_flow": "black", "outline_dark": "outline_dark"}
 WITH_ALT = {"outline_dark"}
+# 要做瞇眼笑臉的姿勢，和兩隻眼睛在 4 倍格子裡的（中心 x, y, 半寬, 半高）；側臉只看得到一隻
+EYES = {
+    "orange": {
+        "sit_idle": [(375, 262, 35, 30), (451, 254, 18, 24)],
+        "loaf": [(498, 402, 33, 30)],
+        "lie": [(444, 471, 36, 31), (523, 461, 17, 26)],
+    },
+    "black_flow": {
+        "sit_idle": [(365, 296, 40, 37), (453, 290, 28, 34)],
+        "loaf": [(497, 405, 38, 36)],
+        "lie": [(444, 472, 37, 34), (523, 463, 19, 31)],
+    },
+    "outline_dark": {
+        "sit_idle": [(348, 311, 34, 30), (431, 302, 22, 28)],
+        "alt_sit_idle": [(364, 299, 35, 31), (454, 287, 23, 30)],
+        "loaf": [(498, 402, 32, 29)],
+        "lie": [(444, 470, 34, 29), (523, 461, 18, 27)],
+    },
+}
+EYE_INK = {"orange": (70, 38, 26), "black_flow": (8, 9, 14), "outline_dark": (215, 239, 248)}
 
 
 def drop_edge_bits(a):
@@ -96,6 +108,21 @@ def punch_white_holes(a):
     return out
 
 
+def round_eyes(eye):
+    """眼睛的反光會把整塊深色挖出缺口，看起來像眼珠裂開：張開的眼睛補成完整的橢圓。
+
+    傳回（全部眼睛, 只有張開的眼睛）；閉著的眼睛是扁的弧線，維持原樣。
+    """
+    opened = np.zeros_like(eye)
+    y, x = np.mgrid[0 : eye.shape[0], 0 : eye.shape[1]]
+    for rows, cols in ndimage.find_objects(ndimage.label(ndimage.binary_closing(eye, iterations=4))[0]):
+        h, w = rows.stop - rows.start, cols.stop - cols.start
+        if min(h, w) >= 14 and w < h * 1.6:
+            cy, cx = (rows.start + rows.stop - 1) / 2, (cols.start + cols.stop - 1) / 2
+            opened |= np.hypot((y - cy) / (h / 2), (x - cx) / (w / 2)) <= 1
+    return eye | opened, opened
+
+
 def glow_lines(orange):
     """深色線稿版：把橘貓的深棕描邊換成亮線，外圍加一圈深青藍，眼睛塗亮。傳入、傳回都是格子大小的 4 倍圖。"""
     a = np.asarray(orange).astype(float)
@@ -106,13 +133,16 @@ def glow_lines(orange):
     # 眼睛是一大塊深色，不是線：侵蝕之後還留著的就是
     core = ndimage.binary_erosion(ink > 0.5, iterations=5)
     eye = ndimage.binary_dilation(core, iterations=7) & (solid > 0.5)
+    eye, open_eye = round_eyes(eye)
     line = np.where(eye, 0, ink)
     line = np.clip(ndimage.gaussian_filter(line, 1.0) * 1.15, 0, 1)
     iris = ndimage.gaussian_filter(eye.astype(float), 1.0)
-    pupil = ndimage.gaussian_filter(ndimage.binary_erosion(eye, iterations=6).astype(float), 1.0)
-    light = np.maximum(line, iris * (1 - 0.75 * np.clip(pupil * 1.4, 0, 1)))
+    # 外圈亮、中間一圈暗、最裡面再亮，跟 Gemini 的線稿貓同一種眼睛
+    depth = ndimage.distance_transform_edt(open_eye)
+    gap = ndimage.gaussian_filter(((depth > 4) & (depth < 9)).astype(float), 1.0)
+    light = np.maximum(line, iris * (1 - 0.8 * gap))
     halo = np.clip(ndimage.gaussian_filter(np.maximum(line, iris), 4) * 1.6, 0, 0.75)
-    alpha = np.maximum(light, halo)
+    alpha = np.minimum(np.maximum(light, halo) * 1.2, 1)  # 不補這兩成，線會比 Gemini 原稿淡
     bright, dim = np.array([215, 239, 248.0]), np.array([70, 93, 107.0])
     rgb = dim + (bright - dim) * light[..., None]
     return Image.fromarray(np.dstack([rgb, alpha * 255]).clip(0, 255).astype(np.uint8))
@@ -137,25 +167,18 @@ def black_fur(im):
     return Image.fromarray(a.astype(np.uint8))
 
 
-def borrow_legs(top, orange, glow, big=4):
-    """上半身用 top，接縫以下換成橘貓那格的腿；腿左右拉到跟身體一樣寬，輪廓才接得起來。"""
-    side, seam, blend = CELL * big, LEG_SEAM * big, SEAM_BLEND * big
-    legs = glow_lines(orange) if glow else black_fur(orange)
-    if glow:  # glow_lines 的線比 Gemini 原稿淡約兩成，補回來
-        legs.putalpha(legs.getchannel("A").point(lambda v: min(255, round(v * 1.2))))
-
-    def span(im):
-        xs = np.nonzero(np.asarray(im)[seam, :, 3] > 128)[0]
-        return xs.min(), xs.max()
-
-    (tl, tr), (ll, lr) = span(top), span(legs)
-    k = (lr - ll) / (tr - tl)
-    legs = legs.transform((side, side), Image.AFFINE, (k, 0, ll - tl * k, 0, 1, 0), Image.BICUBIC)
-    w = np.clip((np.arange(side) - seam + blend) / (2 * blend), 0, 1)[:, None, None]
-    t, l = np.asarray(top).astype(float), np.asarray(legs).astype(float)
-    alpha = t[..., 3:] * (1 - w) + l[..., 3:] * w
-    rgb = (t[..., :3] * t[..., 3:] * (1 - w) + l[..., :3] * l[..., 3:] * w) / np.maximum(alpha, 1)
-    return Image.fromarray(np.dstack([rgb, alpha]).clip(0, 255).astype(np.uint8)).resize((CELL, CELL), Image.LANCZOS)
+def walk_cells(stands, color):
+    """走路八格。stands 是三種顏色放大 4 倍的站姿；腿照橘貓畫，再換成這隻貓的顏色。"""
+    cat, cells = walkcycle.CHUBBY, []
+    for i in range(walkcycle.FRAMES):
+        legs = walkcycle.lower_half(cat, walkcycle.upper_half(cat, stands["orange"], i), i)
+        if color == "black_flow":
+            legs = black_fur(legs)
+        if color == "outline_dark":
+            legs = glow_lines(legs)
+        cell = walkcycle.join(cat, walkcycle.upper_half(cat, stands[color], i), legs, i)
+        cells.append(cell.resize((CELL, CELL), Image.LANCZOS))
+    return cells
 
 
 def muse_cell(root, color, name):
@@ -173,11 +196,6 @@ def muse_cell(root, color, name):
     cell = Image.new("RGBA", (side, side))
     cell.alpha_composite(crop, (x, side - MARGIN * big - crop.height))
     return (glow_lines(cell) if glow else cell).resize((CELL, CELL), Image.LANCZOS)
-
-
-def frames_of(variant):
-    walk = [f"walk_{i}" for i in WALK_ORDER[variant]]
-    return walk + POSES + (ALT_FRAMES if variant in WITH_ALT else [])
 
 
 def tail_span(a, y):
@@ -218,43 +236,39 @@ def extent(a):
     return cx, xs.min(), xs.max() + 1, ys.min(), ys.max() + 1
 
 
+def pose_cell(a, name):
+    """Gemini 的一格：重心對中線、腳底貼齊。"""
+    cx, l, r, t, b = extent(a)
+    if 2 * max(cx - l, r - cx) * SCALE > CELL - 2 * MARGIN + 1 or (b - t) * SCALE > CELL - MARGIN + 1:
+        raise SystemExit(f"{name} 縮放後塞不進 {CELL}×{CELL}")
+    crop = Image.fromarray(a).crop((l, t, r, b))
+    crop = crop.resize((max(1, round((r - l) * SCALE)), max(1, round((b - t) * SCALE))), Image.LANCZOS)
+    cell = Image.new("RGBA", (CELL, CELL))
+    cell.alpha_composite(crop, (round(CELL / 2 - (cx - l) * SCALE), CELL - MARGIN - crop.height))
+    return cell
+
+
 def main(root, muse, outdir):
-    frames = {v: [load(root, v, n) for n in frames_of(v)] for v in VARIANTS}
-    # 三種顏色共用一個縮放比例：找最寬（以重心為中線）和最高的那格，剛好塞進格子。
-    # 只用原本 12 格算，加了備用姿勢也不會改到已經在用的套圖；備用姿勢塞不下就直接報錯。
-    need = 1.0
-    for v, arrs in frames.items():
-        for a in arrs[: len(WALK_ORDER[v]) + len(POSES)]:
-            cx, l, r, t, b = extent(a)
-            need = max(need, 2 * max(cx - l, r - cx) / (CELL - 2 * MARGIN), (b - t) / (CELL - MARGIN))
-    scale = 1.0 / need
+    stands = {v: big_cell(load(root, v, "stand_idle"), SCALE) for v in VARIANTS}
     Path(outdir).mkdir(parents=True, exist_ok=True)
-    for variant, arrs in frames.items():
-        base = len(WALK_ORDER[variant]) + len(POSES)
-        sheet = Image.new("RGBA", (CELL * (len(arrs) + len(MUSE_POSES)), CELL), (0, 0, 0, 0))
-        for i, pose in enumerate(MUSE_POSES):
-            sheet.alpha_composite(muse_cell(muse, VARIANTS[variant], pose), ((base + i) * CELL, 0))
-        for i, a in enumerate(arrs):
-            if variant in BORROW_LEGS and i < WALK_FRAMES:
-                legs = big_cell(frames["orange"][i], scale)
-                cell = borrow_legs(big_cell(load(root, variant, "walk_0"), scale), legs, variant == "outline_dark")
-                sheet.alpha_composite(cell, (i * CELL, 0))
-                continue
-            cx, l, r, t, b = extent(a)
-            fits = 2 * max(cx - l, r - cx) * scale <= CELL - 2 * MARGIN + 1 and (b - t) * scale <= CELL - MARGIN + 1
-            if not fits:
-                raise SystemExit(f"{variant} 第 {i} 格縮放後塞不進 {CELL}×{CELL}")
-            crop = Image.fromarray(a).crop((l, t, r, b))
-            w = max(1, round((r - l) * scale))
-            h = max(1, round((b - t) * scale))
-            crop = crop.resize((w, h), Image.LANCZOS)
-            slot = i if i < base else i + len(MUSE_POSES)  # 備用姿勢排在 Muse 的格子後面
-            x = slot * CELL + round(CELL / 2 - (cx - l) * scale)
-            y = CELL - MARGIN - h
-            sheet.alpha_composite(crop, (x, y))
-        name = f"cat_chubby_{VARIANTS[variant]}.webp"
+    for variant, color in VARIANTS.items():
+        drawn = {n: muse_cell(muse, color, n) for n in MUSE_POSES}
+        cells = walk_cells(stands, variant) + [drawn.pop("stretch")]
+        still = {n: pose_cell(load(root, variant, n), n) for n in POSES} | drawn
+        alt = {n: pose_cell(load(root, variant, n), n) for n in ALT_FRAMES} if variant in WITH_ALT else {}
+
+        def smile(name):
+            return squint((still | alt)[name], EYES[variant][name], EYE_INK[variant], hollow=variant == "outline_dark")
+
+        cells += [*still.values(), smile("sit_idle"), smile("loaf"), smile("lie"), *alt.values()]
+        if alt:
+            cells.append(smile("alt_sit_idle"))
+        sheet = Image.new("RGBA", (CELL * len(cells), CELL), (0, 0, 0, 0))
+        for i, cell in enumerate(cells):
+            sheet.alpha_composite(cell, (i * CELL, 0))
+        name = f"cat_chubby_{color}.webp"
         sheet.save(Path(outdir) / name, "WEBP", lossless=True, method=6)
-        print(name, f"scale={scale:.3f}")
+        print(name, f"{len(cells)} 格")
 
 
 if __name__ == "__main__":
