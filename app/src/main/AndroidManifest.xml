@@ -47,6 +47,22 @@
             android:exported="true"
             android:theme="@style/Theme.CodexMeter.WidgetConfigurationDialog" />
 
+        <!-- 出現在系統的分享選單，只收純文字。只認得 Muse 用量那一行，其他內容不存。 -->
+        <activity
+            android:name=".ui.muse.MuseQuotaActivity"
+            android:exported="true"
+            android:label="@string/muse_quota_title"
+            android:theme="@style/Theme.CodexMeter.WidgetConfigurationDialog"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+
         <receiver
             android:name=".notification.DeviceCodeLoginCopyCodeReceiver"
             android:exported="false" />

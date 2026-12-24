@@ -520,6 +520,27 @@ class RefreshCoordinatorTest {
         assertTrue(effects.isEmpty())
     }
 
+    @Test
+    fun `no new data keeps the old snapshot without recording an attempt`() = runTest {
+        val old = quotaSnapshot("snapshot-old")
+        val snapshotStore = InMemorySnapshotStore(initialSnapshots = listOf(old))
+        val attemptStore = RecordingAttemptStore()
+        val publisher = RecordingCurrentQuotaStatePublisher()
+        val coordinator = coordinator(
+            provider = RecordingRefreshProvider { ProviderRefreshResult.NoNewData },
+            snapshotStore = snapshotStore,
+            attemptStore = attemptStore,
+            currentQuotaStatePublisher = publisher,
+        )
+
+        val result = coordinator.refresh(account, RefreshTrigger.Periodic)
+
+        assertEquals(RefreshResult.NoNewData(lastKnownGood = old), result)
+        assertTrue(snapshotStore.savedSnapshots.isEmpty())
+        assertTrue(attemptStore.savedAttempts.isEmpty())
+        assertSame(old, publisher.publishedStates.single().snapshot)
+    }
+
     private fun coordinator(
         provider: RefreshProvider,
         snapshotStore: SnapshotStore = InMemorySnapshotStore(),

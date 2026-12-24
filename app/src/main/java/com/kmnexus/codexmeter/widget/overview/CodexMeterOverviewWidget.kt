@@ -49,8 +49,10 @@ import com.kmnexus.codexmeter.R
 import com.kmnexus.codexmeter.domain.cat.CatHead
 import com.kmnexus.codexmeter.domain.cat.CatHeadChooser
 import com.kmnexus.codexmeter.domain.cat.CatHeadInputs
+import com.kmnexus.codexmeter.domain.model.ProviderId
 import com.kmnexus.codexmeter.domain.quota.DataFreshness
 import com.kmnexus.codexmeter.domain.theme.CatEffectsLevel
+import com.kmnexus.codexmeter.providers.ProviderRegistry
 import com.kmnexus.codexmeter.ui.cat.drawableRes
 import com.kmnexus.codexmeter.ui.navigation.CodexMeterLaunchDestination
 import com.kmnexus.codexmeter.ui.navigation.CodexMeterRoute
@@ -349,8 +351,12 @@ private fun TitleRow(
 private fun AccountRow(context: Context, row: OverviewRow, now: Instant) {
     val pace = QuotaPaceCalculator.pace(row, now)
     val main = row.main
-    // 超過 2 小時沒更新：數字改灰、節奏標籤換成「舊資料」，提醒先刷新再相信這個數字
-    val stale = DataFreshness.isStale(row.updatedAtEpochMillis?.let(Instant::ofEpochMilli), now)
+    // 太久沒更新（一般 2 小時，各家可以不同）：數字改灰、節奏標籤換成「舊資料」，提醒先刷新再相信這個數字
+    val stale = DataFreshness.isStale(
+        row.updatedAtEpochMillis?.let(Instant::ofEpochMilli),
+        now,
+        ProviderRegistry.freshnessFor(ProviderId(row.providerId)).staleAfter,
+    )
     Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Image(
             provider = ImageProvider(ringBitmap(context, row, pace, now)),

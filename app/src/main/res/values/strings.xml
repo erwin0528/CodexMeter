@@ -684,5 +684,36 @@
     <string name="home_service_status_major">%1$s service is down</string>
     <string name="home_service_status_hint">From the official status page</string>
     <string name="home_muse_entry_title">Muse (beta)</string>
-    <string name="home_muse_entry_hint">Tap to open Muse and check your usage in its settings. Numbers are not fetched here.</string>
+    <string name="home_muse_entry_hint">Muse numbers don\'t update by themselves. Tap to add one by sharing or typing.</string>
+    <string name="auth_method_self_report">Share or type in</string>
+    <string name="account_update_reading">Update reading</string>
+    <string name="home_muse_update_title">Update Muse reading</string>
+    <string name="home_muse_update_hint">Reported by Muse or typed in by you. Refresh won\'t bring a new number; tap to share or type one.</string>
+    <string name="home_muse_empty_title">No Muse number right now</string>
+    <string name="home_muse_empty_hint">The quota may have reset. Ask Muse again, then tap to add the new number.</string>
+    <string name="muse_quota_title">Muse usage</string>
+    <string name="muse_quota_intro">Ask Muse for one line, then share it here or paste it. You can also type the numbers yourself.</string>
+    <string name="muse_quota_copy_question">Copy question for Muse</string>
+    <string name="muse_quota_question">Please run your subscription-status command and check my current weekly usage. Reply with one line only and nothing else: MQ1|used percent as a whole number|reset time|check time. Example (examples start with MQ0, your reply must start with MQ1): MQ0|53|2026-12-25T19:56+08:00|2026-12-22T09:00+08:00</string>
+    <string name="muse_quota_copied">Copied. Paste it to Muse.</string>
+    <string name="muse_quota_open">Open Muse</string>
+    <string name="muse_quota_paste">Paste the line</string>
+    <string name="muse_quota_manual">Or type it in</string>
+    <string name="muse_quota_percent" formatted="false">Used (%)</string>
+    <string name="muse_quota_date">Reset date (12/25)</string>
+    <string name="muse_quota_time">Reset time (19:56)</string>
+    <string name="muse_quota_save">Save</string>
+    <string name="muse_quota_done">Done</string>
+    <string name="muse_quota_close">Close</string>
+    <string name="muse_quota_saved">Updated. %1$d%% left.</string>
+    <string name="muse_quota_error_no_line">No usage line found. It should start with MQ1.</string>
+    <string name="muse_quota_error_test_line">That is a test line (MQ0), so it was not saved.</string>
+    <string name="muse_quota_error_unsupported">This line uses a newer format. Update CodexMeter first.</string>
+    <string name="muse_quota_error_percent">The used percentage should be a whole number from 0 to 100.</string>
+    <string name="muse_quota_error_time">The date or time doesn\'t look right. Example: 12/25 and 19:56.</string>
+    <string name="muse_quota_error_future">The check time is in the future. Check the clock on your phone.</string>
+    <string name="muse_quota_error_already_reset">This quota has already reset. Ask Muse again.</string>
+    <string name="muse_quota_error_reset_too_far">The reset time is more than 8 days away, which doesn\'t fit a weekly quota.</string>
+    <string name="muse_quota_error_not_newer">This reading is already saved, or older than the current one.</string>
+    <string name="muse_quota_error_save_failed">Couldn\'t save it. The previous number is unchanged; please try again.</string>
 </resources>

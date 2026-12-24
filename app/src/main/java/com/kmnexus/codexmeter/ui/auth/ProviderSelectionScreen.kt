@@ -178,5 +178,6 @@ private fun authTypeLabel(authKind: ProviderAuthKind): String = stringResource(
         ProviderAuthKind.CookieAuth -> R.string.auth_method_cookie
         ProviderAuthKind.OAuthPkceLogin -> R.string.auth_method_oauth_pkce
         ProviderAuthKind.DeviceCodeLogin -> R.string.auth_method_device_code
+        ProviderAuthKind.SelfReport -> R.string.auth_method_self_report
     },
 )

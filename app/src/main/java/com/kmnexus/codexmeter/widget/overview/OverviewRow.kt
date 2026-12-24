@@ -1,6 +1,9 @@
 package com.kmnexus.codexmeter.widget.overview
 
+import com.kmnexus.codexmeter.domain.model.ProviderId
+import com.kmnexus.codexmeter.domain.quota.DataFreshness
 import com.kmnexus.codexmeter.domain.quota.EffectiveQuota
+import com.kmnexus.codexmeter.providers.ProviderRegistry
 import com.kmnexus.codexmeter.widget.WidgetField
 import com.kmnexus.codexmeter.widget.WidgetQuotaState
 import com.kmnexus.codexmeter.widget.WidgetQuotaStatus
@@ -178,9 +181,21 @@ fun isSameLocalDay(instant: Instant, now: Instant, zone: ZoneId): Boolean =
 val OverviewRow.needsAttention: Boolean
     get() = status == WidgetQuotaStatus.AuthRequired
 
-/** 標題列的更新時間：取最舊的一筆。要重新登入的帳號本來就停住了，畫面也沒顯示它的數字，所以不算。 */
-fun List<OverviewRow>.oldestUpdatedAt(): Long? =
-    filterNot { it.needsAttention }.mapNotNull { it.updatedAtEpochMillis }.minOrNull()
+/**
+ * 標題列的更新時間：取最舊的一筆。要重新登入的帳號本來就停住了，畫面也沒顯示它的數字，所以不算。
+ * 靠人回報的（Muse）一兩天才一筆，會把整個標題拖舊，有其他家時也不算。
+ */
+fun List<OverviewRow>.oldestUpdatedAt(): Long? {
+    val shown = filterNot { it.needsAttention }
+    return shown.filterNot { ProviderRegistry.isSelfReported(ProviderId(it.providerId)) }
+        .ifEmpty { shown }
+        .mapNotNull { it.updatedAtEpochMillis }
+        .minOrNull()
+}
+
+/** 數字夠不夠新、能不能拿來催人。卡片顯示的門檻各家不同，提醒一律只用 2 小時內的。 */
+fun OverviewRow.isRecentEnoughToRemind(now: Instant): Boolean =
+    !DataFreshness.isStale(updatedAtEpochMillis?.let(Instant::ofEpochMilli), now)
 
 /** 兩個以上 Gemini 帳號時的合計：主要額度（5 小時）剩餘 % 加總，以及最早的補貨（重置）時間。 */
 data class GeminiPool(val totalPercent: Int, val accountCount: Int, val nextRefillEpochMillis: Long?)

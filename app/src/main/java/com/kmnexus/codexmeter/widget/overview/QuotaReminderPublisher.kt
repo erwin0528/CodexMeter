@@ -76,7 +76,8 @@ class QuotaReminderPublisher(
     override suspend fun publish(state: CurrentQuotaState) = mutex.withLock {
         val options = optionsReader.currentOptions()
         val canNotify = options.notificationPermissionAvailable && options.quotaAlertsEnabled
-        loader.loadOverview().mapNotNull { it.toOverviewRow() }.forEach { row ->
+        val rows = loader.loadOverview().mapNotNull { it.toOverviewRow() }
+        rows.filter { it.isRecentEnoughToRemind(clock.instant()) }.forEach { row ->
             val accountId = row.localAccountId ?: return@forEach
             checkQuotaBack(accountId, row, canNotify)
             if (canNotify) checkWeeklyWaste(accountId, row)

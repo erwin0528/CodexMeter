@@ -684,5 +684,36 @@
     <string name="home_service_status_major">%1$s 官方服務中斷</string>
     <string name="home_service_status_hint">來自官方狀態頁</string>
     <string name="home_muse_entry_title">Muse（測試版）</string>
-    <string name="home_muse_entry_hint">點一下開啟 Muse，在它的設定裡看使用量。這裡不會自動抓數字。</string>
+    <string name="home_muse_entry_hint">Muse 的數字不會自動更新。點一下，用分享或手動輸入加一筆。</string>
+    <string name="auth_method_self_report">分享或手動輸入</string>
+    <string name="account_update_reading">更新數字</string>
+    <string name="home_muse_update_title">更新 Muse 數字</string>
+    <string name="home_muse_update_hint">這是 Muse 自己回報或你手動填的數字。按重新整理不會有新數字，點這裡分享或手動輸入。</string>
+    <string name="home_muse_empty_title">Muse 目前沒有可用的數字</string>
+    <string name="home_muse_empty_hint">額度可能已經重置。再問 Muse 一次，然後點這裡加上新數字。</string>
+    <string name="muse_quota_title">Muse 用量</string>
+    <string name="muse_quota_intro">請 Muse 回一行用量，分享過來或在這裡貼上。也可以自己填。</string>
+    <string name="muse_quota_copy_question">複製要問 Muse 的話</string>
+    <string name="muse_quota_question">請用你的 subscription-status 指令查我現在的每週用量，只回一行，不要加別的字：MQ1|已用百分比整數|重置時間|查詢時間。範例（範例用 MQ0 開頭，你回覆要用 MQ1）：MQ0|53|2026-12-25T19:56+08:00|2026-12-22T09:00+08:00</string>
+    <string name="muse_quota_copied">已複製，去 Muse 貼上就好。</string>
+    <string name="muse_quota_open">開啟 Muse</string>
+    <string name="muse_quota_paste">貼上那一行</string>
+    <string name="muse_quota_manual">或手動輸入</string>
+    <string name="muse_quota_percent" formatted="false">已用（%）</string>
+    <string name="muse_quota_date">重置日期（12/25）</string>
+    <string name="muse_quota_time">重置時間（19:56）</string>
+    <string name="muse_quota_save">儲存</string>
+    <string name="muse_quota_done">完成</string>
+    <string name="muse_quota_close">關閉</string>
+    <string name="muse_quota_saved">已更新，剩 %1$d%%。</string>
+    <string name="muse_quota_error_no_line">找不到用量那一行，開頭應該是 MQ1。</string>
+    <string name="muse_quota_error_test_line">這是測試用的格式（MQ0），沒有存。</string>
+    <string name="muse_quota_error_unsupported">這一行的格式比較新，請先更新 CodexMeter。</string>
+    <string name="muse_quota_error_percent">已用百分比要填 0 到 100 的整數。</string>
+    <string name="muse_quota_error_time">日期或時間看起來不對，例如 12/25 和 19:56。</string>
+    <string name="muse_quota_error_future">查詢時間在未來，請檢查手機的時鐘。</string>
+    <string name="muse_quota_error_already_reset">這一輪額度已經重置，請再問 Muse 一次。</string>
+    <string name="muse_quota_error_reset_too_far">重置時間超過 8 天，不像每週額度。</string>
+    <string name="muse_quota_error_not_newer">這一筆已經存過，或比現有的舊。</string>
+    <string name="muse_quota_error_save_failed">沒有存成功，原本的數字還在，請再試一次。</string>
 </resources>

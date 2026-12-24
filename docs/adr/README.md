@@ -21,3 +21,4 @@ ADR 是 Architecture Decision Record 的縮寫，意思是「架構決策紀錄�
 | [0004](0004-provider-auth-and-token-rotation-tradeoffs.md) | Provider 认证与令牌轮换约束 | 已生效 | 上游 |
 | [0005](0005-widget-glance-rendering-and-size-breakpoints.md) | Glance 微件渲染与尺寸断点 | 已生效 | 上游 |
 | [0006](0006-thread-handoff-flow.md) | 討論串太長時的交接與換串流程（原編號 0001，合併上游時改號） | 已採用 | 阿蝕版 |
+| [0007](0007-muse-self-reported-quota.md) | Muse 的額度由使用者回報，app 不連線 | 已採用 | 阿蝕版 |

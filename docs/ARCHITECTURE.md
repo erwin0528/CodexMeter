@@ -654,6 +654,7 @@ Android 流程：
 > - **Cookie**（Kimi / Cursor）：内嵌 `WebView` 承载 Provider 登录页，登录完成后用 `CookieManager` 自动提取目标 cookie；不展示、不持久化浏览器地址栏 URL。z.ai 存在两个独立接入面，均用 API Key（Bearer）：编程额度（`open.bigmodel.cn/api/monitor/…`，Provider id `zai`）与账户余额（`open.bigmodel.cn/api/biz/account/query-customer-account-report`，Provider id `zai_balance`）。Kimi 同样存在两个独立接入面：Cookie 网页会话（Provider id `kimi`，短期 JWT）与 Kimi Code API Key（Provider id `kimi_code`，`GET <base>/coding/v1/usages` Bearer，长期 key，默认中国站 `https://api.kimi.com`，可选国际站 `https://api.kimi.ai`），两者互不影响。
 > - **OAuth PKCE — WebView 拦截**（Claude）：内嵌 `WebView` 在 `shouldOverrideUrlLoading` 拦截 `console.anthropic.com` 回调提取 `code`；**禁止**让用户手动粘贴 callback URL。
 > - **OAuth PKCE — loopback**（Antigravity）：Google 禁止在 WebView 内完成 OAuth，故使用外部浏览器 + 短暂的 loopback HTTP server（仅绑定 `127.0.0.1`、随机端口、单次请求、校验 `state`、收到 code 或离开页面即关闭）。`network_security_config` 仅对 `127.0.0.1` 放行明文，全局明文仍关闭。
+> - **使用者回報**（Muse）：沒有登入也不連網，只收使用者分享的那一行文字或手動輸入的數字，沒有憑證可存。見 [ADR 0007](adr/0007-muse-self-reported-quota.md)。
 >
 > 所有非 Codex 凭证（API Key / Cookie / OAuth token）经 AES-GCM（Android Keystore）加密后落库，与 Codex session 同等保护；诊断与日志不输出凭证、cookie、token 或完整 callback URL。
 

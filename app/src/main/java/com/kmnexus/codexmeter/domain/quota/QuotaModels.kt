@@ -30,6 +30,10 @@ enum class QuotaSnapshotSource {
     ApiKeyImport,
     CookieAuth,
     OAuthPkceLogin,
+    /** 使用者把別的 app 的文字分享進來（Muse）。 */
+    SharedText,
+    /** 使用者手動輸入的數字（Muse）。 */
+    ManualEntry,
 }
 
 enum class QuotaWindowDisplayKind {

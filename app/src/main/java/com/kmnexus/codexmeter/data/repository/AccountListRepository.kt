@@ -6,11 +6,15 @@ import com.kmnexus.codexmeter.data.preferences.CurrentAccountReader
 import com.kmnexus.codexmeter.domain.account.AccountListResult
 import com.kmnexus.codexmeter.domain.account.AccountListUseCase
 import com.kmnexus.codexmeter.domain.model.ProviderId
+import com.kmnexus.codexmeter.domain.quota.QuotaFreshnessLimits
+import java.time.Clock
 
 class AccountListRepository(
     private val providerAccountDao: ProviderAccountDao,
     private val quotaSnapshotDao: QuotaSnapshotDao,
     private val currentAccountReader: CurrentAccountReader,
+    private val limitsFor: (ProviderId) -> QuotaFreshnessLimits = { QuotaFreshnessLimits.DEFAULT },
+    private val clock: Clock = Clock.systemUTC(),
 ) : AccountListUseCase {
     override suspend fun loadAccounts(): AccountListResult {
         val rawAccounts = providerAccountDao.listAll().map { it.toDomain() }
@@ -34,10 +38,12 @@ class AccountListRepository(
             }
         }
 
+        val now = clock.instant()
         return AccountListResult(
             accounts = accounts,
             defaultAccountId = currentSelection?.localAccountId,
-            latestQuotaSnapshots = latestQuotaSnapshots,
+            // 更新時間照舊顯示，但已經重置過的舊數字不給畫面用
+            latestQuotaSnapshots = latestQuotaSnapshots.filterValues { !limitsFor(it.providerId).isOutdated(it, now) },
         )
     }
 }

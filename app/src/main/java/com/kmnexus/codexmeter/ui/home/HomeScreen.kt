@@ -66,6 +66,7 @@ import com.kmnexus.codexmeter.domain.currency.CurrencyPreferenceReader
 import com.kmnexus.codexmeter.domain.model.LocalAccountId
 import com.kmnexus.codexmeter.domain.model.ProviderId
 import com.kmnexus.codexmeter.domain.settings.NotificationPreferenceReader
+import com.kmnexus.codexmeter.providers.ProviderRegistry
 import com.kmnexus.codexmeter.ui.motion.rememberCodexMeterAnimatorsEnabled
 import com.kmnexus.codexmeter.ui.theme.CodexMeterShapes
 import com.kmnexus.codexmeter.ui.theme.CodexMeterSpacing
@@ -197,24 +198,27 @@ fun HomeScreen(
                     MascotBowlSnapshot(id.value, uiState.account.displayName, mascotState.remainingPercent)
                 },
                 watch = BlackCatWatch.pick(uiState.accountChoices, uiState.account?.localAccountId),
-                stale = DataFreshness.isStale(uiState.refresh.lastSuccessfulRefreshAt, LocalNow.current()),
+                stale = uiState.isStale(LocalNow.current()),
                 rateLimited = uiState.errorMessageResId == R.string.error_rate_limited,
             )
             ServiceStatusBanner(providerId = uiState.account?.providerId)
             if (uiState.quotaCards.isNotEmpty()) {
                 // 舊資料整塊調淡（只改透明度，不改大小，版面不會跳）
-                val stale = DataFreshness.isStale(uiState.refresh.lastSuccessfulRefreshAt, LocalNow.current())
+                val stale = uiState.isStale(LocalNow.current())
                 Box(modifier = Modifier.alpha(if (stale) STALE_ALPHA else 1f).catPerch("quota")) {
                     HomeQuotaCards(
                         quotaCards = uiState.quotaCards,
                     )
                 }
-                var showTrendDetail by rememberSaveable { mutableStateOf(false) }
-                Box(modifier = Modifier.catPerch("trend")) {
-                    HomeTrendCard(trend = uiState.trend, onClick = { showTrendDetail = true })
-                }
-                if (showTrendDetail) {
-                    HomeTrendDetailSheet(trend = uiState.trend, onDismiss = { showTrendDetail = false })
+                // 一兩天才一筆的（Muse）畫不出 24 小時趨勢，整張不放
+                if (!ProviderRegistry.isSelfReported(uiState.account?.providerId)) {
+                    var showTrendDetail by rememberSaveable { mutableStateOf(false) }
+                    Box(modifier = Modifier.catPerch("trend")) {
+                        HomeTrendCard(trend = uiState.trend, onClick = { showTrendDetail = true })
+                    }
+                    if (showTrendDetail) {
+                        HomeTrendDetailSheet(trend = uiState.trend, onDismiss = { showTrendDetail = false })
+                    }
                 }
             } else {
                 uiState.loading?.let { loading ->
@@ -235,7 +239,7 @@ fun HomeScreen(
             }
         }
 
-        MuseEntryCard()
+        MuseEntryCard(uiState = uiState)
 
         Spacer(modifier = Modifier.height(CodexMeterSpacing.bottomNavigationClearance))
     }
@@ -244,6 +248,13 @@ fun HomeScreen(
     }
     }
 }
+
+/** 各家的「太舊」門檻不同，一律從這裡判斷，標題、貓和額度卡才會一致。 */
+private fun HomeUiState.isStale(now: Instant): Boolean = DataFreshness.isStale(
+    refresh.lastSuccessfulRefreshAt,
+    now,
+    ProviderRegistry.freshnessFor(account?.providerId).staleAfter,
+)
 
 @Composable
 private fun HomeHeader(
@@ -267,7 +278,7 @@ private fun HomeHeader(
                 val lastSuccess = uiState.refresh.lastSuccessfulRefreshAt
                 val now = LocalNow.current()
                 // 超過 2 小時沒更新：改成琥珀色提醒，別讓舊數字被當成現在的額度
-                val stale = DataFreshness.isStale(lastSuccess, now)
+                val stale = uiState.isStale(now)
                 Text(
                     text = when {
                         stale && lastSuccess != null -> stringResource(

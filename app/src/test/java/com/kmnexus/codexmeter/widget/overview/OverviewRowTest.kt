@@ -132,4 +132,23 @@ class OverviewRowTest {
         assertTrue(isSameLocalDay(Instant.parse("2026-11-17T15:30:00Z"), now, taipei)) // 台北 23:30
         assertFalse(isSameLocalDay(Instant.parse("2026-11-17T16:30:00Z"), now, taipei)) // 台北隔天 00:30
     }
+
+    @Test
+    fun `header time ignores Muse unless it is the only one`() {
+        val row = state().toOverviewRow()!!
+        val gemini = row.copy(updatedAtEpochMillis = 300L)
+        val muse = row.copy(providerId = "muse", updatedAtEpochMillis = 100L)
+
+        assertEquals(300L, listOf(gemini, muse).oldestUpdatedAt())
+        assertEquals(100L, listOf(muse).oldestUpdatedAt())
+    }
+
+    @Test
+    fun `numbers older than two hours are not used for reminders`() {
+        val now = Instant.parse("2026-12-22T09:00:00Z")
+        val row = state().toOverviewRow()!!
+
+        assertTrue(row.copy(updatedAtEpochMillis = now.minusSeconds(7_200).toEpochMilli()).isRecentEnoughToRemind(now))
+        assertFalse(row.copy(updatedAtEpochMillis = now.minusSeconds(7_201).toEpochMilli()).isRecentEnoughToRemind(now))
+    }
 }

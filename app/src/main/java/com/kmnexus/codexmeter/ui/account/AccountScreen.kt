@@ -34,6 +34,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.kmnexus.codexmeter.ui.components.GlassPullToRefreshIndicator
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -87,8 +88,10 @@ fun AccountRoute(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val coroutineScope = rememberCoroutineScope()
-    LaunchedEffect(viewModel) {
-        viewModel.loadAccounts()
+    // 回到這頁就重讀：Muse 的小視窗蓋在上面存完，關掉後要看得到新數字
+    LifecycleResumeEffect(viewModel) {
+        val loading = coroutineScope.launch { viewModel.loadAccounts() }
+        onPauseOrDispose { loading.cancel() }
     }
     LaunchedEffect(uiState.pendingReloginRequest) {
         val request = uiState.pendingReloginRequest ?: return@LaunchedEffect

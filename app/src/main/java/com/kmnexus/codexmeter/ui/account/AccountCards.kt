@@ -157,7 +157,7 @@ internal fun AccountCard(
                     // 有狀況（需重新登入等）才顯示狀態文字，讓問題比較顯眼。
                     // 超過 2 小時沒更新：額度那行調淡、更新時間改成琥珀色「建議刷新」
                     val now = LocalNow.current()
-                    val stale = DataFreshness.isStale(account.lastSuccessfulRefreshAt, now)
+                    val stale = DataFreshness.isStale(account.lastSuccessfulRefreshAt, now, account.staleAfter)
                     Text(
                         text = collapsedQuotaLine(account) ?: stringResource(account.statusLabelResId),
                         style = MaterialTheme.typography.bodyMedium,
@@ -600,7 +600,11 @@ private fun AccountActions(
                 modifier = Modifier.weight(1f),
                 shape = CodexMeterShapes.md,
             ) {
-                Text(text = stringResource(R.string.account_relogin))
+                Text(
+                    text = stringResource(
+                        if (account.isSelfReported) R.string.account_update_reading else R.string.account_relogin,
+                    ),
+                )
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(CodexMeterSpacing.sm)) {

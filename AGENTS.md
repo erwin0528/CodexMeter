@@ -26,7 +26,7 @@ If these documents conflict, stop and update the documents or ask for a decision
 - Debug package name: `com.kmnexus.codexmeter.debug`.
 - Target platform: Android 12+.
 - Distribution: self-use / small-scale sideloaded APK.
-- MVP provider: Started Codex-only; now ships 12 providers (Codex, DeepSeek, z.ai Coding Plan, z.ai API, MiniMax, Cursor, Kimi, Kimi Code API, Claude, Antigravity, Grok, Gemini app) registered in ProviderRegistry.
+- MVP provider: Started Codex-only; now ships 13 providers (Codex, DeepSeek, z.ai Coding Plan, z.ai API, MiniMax, Cursor, Kimi, Kimi Code API, Claude, Antigravity, Grok, Gemini app, Muse) registered in ProviderRegistry.
 
 MVP core surfaces:
 
@@ -55,6 +55,7 @@ Allowed quota data sources only:
 - Codex / OpenAI OAuth session obtained through the Hermes-aligned device-code external-browser login flow.
 - Existing saved OAuth sessions, including sessions originally imported from Codex CLI `auth.json` before this migration; keep them refreshable and do not auto-delete them.
 - Official usage / quota API data returned by the provider.
+- Muse only: one reading the user shares as text or types in by hand. The app must not contact Muse or read notifications for it (`docs/adr/0007-muse-self-reported-quota.md`).
 
 ## 4. Architecture baseline
 

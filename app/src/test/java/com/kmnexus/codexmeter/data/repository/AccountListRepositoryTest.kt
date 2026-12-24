@@ -10,13 +10,17 @@ import com.kmnexus.codexmeter.domain.model.ProviderAccountId
 import com.kmnexus.codexmeter.domain.model.ProviderId
 import com.kmnexus.codexmeter.domain.model.QuotaWindowId
 import com.kmnexus.codexmeter.domain.model.SnapshotId
+import com.kmnexus.codexmeter.domain.quota.QuotaFreshnessLimits
 import com.kmnexus.codexmeter.domain.quota.QuotaSnapshot
 import com.kmnexus.codexmeter.domain.quota.QuotaSnapshotSource
 import com.kmnexus.codexmeter.domain.quota.QuotaWindow
 import com.kmnexus.codexmeter.domain.quota.QuotaWindowAvailability
+import java.time.Clock
 import java.time.Instant
+import java.time.ZoneOffset
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -87,6 +91,28 @@ class AccountListRepositoryTest {
             val account = repository.loadAccounts().accounts.single()
 
             assertEquals(Instant.parse("2026-05-23T11:00:00Z"), account.lastSuccessfulRefreshAt)
+        }
+    }
+
+    @Test
+    fun `hides a self reported number once its quota has reset`() = runTest {
+        withDatabase { db ->
+            db.providerAccountDao().upsert(account("local-1"))
+            db.quotaSnapshotDao().insert(
+                snapshot("local-1", Instant.parse("2026-05-23T11:00:00Z"), 70, 42).toEntity(),
+            )
+            val repository = AccountListRepository(
+                providerAccountDao = db.providerAccountDao(),
+                quotaSnapshotDao = db.quotaSnapshotDao(),
+                currentAccountReader = StaticCurrentAccountReader(null),
+                limitsFor = { QuotaFreshnessLimits(unknownAfterReset = true) },
+                clock = Clock.fixed(Instant.parse("2026-05-23T12:00:00Z"), ZoneOffset.UTC),
+            )
+
+            val result = repository.loadAccounts()
+
+            assertTrue(result.latestQuotaSnapshots.isEmpty())
+            assertEquals(Instant.parse("2026-05-23T11:00:00Z"), result.accounts.single().lastSuccessfulRefreshAt)
         }
     }
 
