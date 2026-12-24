@@ -106,7 +106,10 @@ class HomeTextClippingTest {
                 CodexMeterTheme { Column(Modifier.width(width)) { content() } }
             }
         }
-        val nodes = compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Text)).fetchSemanticsNodes()
+        // 可以點的元件會把裡面幾行字合併成一個節點；要逐行量，就得看沒合併的樹
+        val nodes = compose
+            .onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Text), useUnmergedTree = true)
+            .fetchSemanticsNodes()
         assertEquals(expectedTexts, nodes.size)
         return nodes.mapNotNull { node ->
             val layouts = mutableListOf<TextLayoutResult>()
