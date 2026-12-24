@@ -287,10 +287,7 @@ private fun AccountDetailsDrawer(
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(CodexMeterSpacing.md)) {
             PlanCreditsRow(account = account)
-            QuotaSummaryRow(account.quotaSummaries)
-            if (account.modelFamilies.isNotEmpty()) {
-                ModelDetailsSection(account.modelFamilies)
-            }
+            AccountQuotaSection(account)
             QuotaAlertSwitches(
                 account = account,
                 onQuotaAlertToggle = onQuotaAlertToggle,
@@ -383,6 +380,29 @@ private fun AccountMetadataTile(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
+    }
+}
+
+/** 額度數字；登入失效時整塊調淡，並寫明是失效前的數字。 */
+@Suppress("FunctionNaming") // Compose 元件慣例用大寫開頭
+@Composable
+private fun AccountQuotaSection(account: AccountItemUi) {
+    val needsLogin = account.status == com.kmnexus.codexmeter.domain.model.AccountStatus.NeedsReauth
+    if (needsLogin && account.quotaSummaries.isNotEmpty()) {
+        Text(
+            text = stringResource(R.string.account_quota_before_logout),
+            style = MaterialTheme.typography.bodySmall,
+            color = CodexMeterTheme.colors.warning,
+        )
+    }
+    Column(
+        modifier = Modifier.alpha(if (needsLogin) STALE_ALPHA else 1f),
+        verticalArrangement = Arrangement.spacedBy(CodexMeterSpacing.md),
+    ) {
+        QuotaSummaryRow(account.quotaSummaries)
+        if (account.modelFamilies.isNotEmpty()) {
+            ModelDetailsSection(account.modelFamilies)
+        }
     }
 }
 

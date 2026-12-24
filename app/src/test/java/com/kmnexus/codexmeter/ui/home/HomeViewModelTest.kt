@@ -616,6 +616,10 @@ class HomeViewModelTest {
         assertEquals(R.string.home_state_auth_required_title, uiState.statusTitleResId)
         assertEquals(R.string.error_auth_required, uiState.errorMessageResId)
         assertEquals(38, uiState.fiveHourCard?.percent)
+        assertEquals(R.string.home_quota_status_before_logout, uiState.fiveHourCard?.statusLabelResId)
+        assertEquals(HomeStatusTone.Neutral, uiState.fiveHourCard?.tone)
+        assertNull(uiState.trend.weeklyForecast)
+        assertFalse(uiState.trend.showBurnRow)
         assertEquals(HomeActionKind.LoginToCodex, uiState.primaryAction?.kind)
         assertNull(uiState.secondaryAction)
     }

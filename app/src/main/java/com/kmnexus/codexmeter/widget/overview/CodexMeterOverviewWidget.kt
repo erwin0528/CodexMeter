@@ -354,7 +354,7 @@ private fun AccountRow(context: Context, row: OverviewRow, now: Instant) {
     Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Image(
             provider = ImageProvider(ringBitmap(context, row, pace, now)),
-            contentDescription = listOfNotNull(row.accountName, main?.valueText(context)).joinToString(" "),
+            contentDescription = row.spokenSummary(context),
             modifier = GlanceModifier.width(OverviewLayout.RING_DP.dp).height(OverviewLayout.RING_DP.dp),
         )
         Spacer(modifier = GlanceModifier.width(12.dp))
@@ -377,6 +377,7 @@ private fun AccountRow(context: Context, row: OverviewRow, now: Instant) {
                         modifier = GlanceModifier.padding(bottom = 3.dp),
                     )
                 } else {
+                    RemainingPrefix(context, main)
                     Text(
                         text = main.valueText(context),
                         style = TextStyle(
@@ -416,9 +417,33 @@ private fun AccountRow(context: Context, row: OverviewRow, now: Instant) {
     }
 }
 
+/** 大數字前面的小字「剩」；餘額和沒數字的不加。 */
+@Suppress("FunctionNaming") // Compose 元件慣例用大寫開頭
+@Composable
+internal fun RemainingPrefix(context: Context, field: OverviewField) {
+    if (field.isBalance || field.percent == null) return
+    Text(
+        text = context.getString(R.string.overview_widget_remaining_prefix),
+        style = TextStyle(color = MutedText, fontSize = 11.sp),
+        maxLines = 1,
+        modifier = GlanceModifier.padding(end = 2.dp, bottom = 3.dp),
+    )
+}
+
+/** 圓環給螢幕報讀用的一句話：帳號名＋剩多少；要登入或沒資料時報狀態。 */
+internal fun OverviewRow.spokenSummary(context: Context): String {
+    val field = main
+    val value = when {
+        needsAttention || field == null -> context.getString(statusLabelFor(this))
+        field.isBalance || field.percent == null -> field.valueText(context)
+        else -> context.getString(R.string.account_quota_percent_format, field.percent)
+    }
+    return "$accountName $value"
+}
+
 /** 第二行：「18:26 重置 · 7d 89%」；資料可能過期時補狀態，避免把舊數字當現在。 */
 internal fun cellDetail(context: Context, row: OverviewRow, now: Instant): String {
-    val main = row.main ?: return ""
+    val main = row.main?.takeUnless { row.needsAttention } ?: return ""
     val parts = buildList {
         main.resetAtEpochMillis?.let {
             add(context.getString(R.string.widget_reset_at_compact_format, formatReset(context, Instant.ofEpochMilli(it), now)))
@@ -545,6 +570,6 @@ internal fun widgetCatHead(
 ): CatHead? {
     inputs ?: return null
     val focus = pick ?: rows.firstOrNull()
-    val percent = focus?.main?.takeIf { !it.isBalance }?.percent
+    val percent = focus?.takeUnless { it.needsAttention }?.main?.takeIf { !it.isBalance }?.percent
     return CatHeadChooser.choose(inputs, focus?.localAccountId, percent, now)
 }

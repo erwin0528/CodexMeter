@@ -33,6 +33,7 @@ object HomeMascotChatter {
         HomeMascotMood.AteAll to (R.string.home_mascot_pet_ate_all_1 to R.string.home_mascot_pet_ate_all_2),
         HomeMascotMood.Locked to (R.string.home_mascot_pet_locked_1 to R.string.home_mascot_pet_locked_2),
         HomeMascotMood.Waiting to (R.string.home_mascot_pet_waiting_1 to R.string.home_mascot_pet_waiting_2),
+        HomeMascotMood.Outdated to (R.string.home_mascot_pet_outdated_1 to R.string.home_mascot_pet_outdated_2),
     )
 
     /** petCount 從 1 開始算，代表這是第幾下摸頭。 */
@@ -46,6 +47,9 @@ object HomeMascotChatter {
     fun bowlLine(state: HomeMascotState, formattedReset: String?): HomeMascotLine {
         val remaining = state.remainingPercent
         return when {
+            // 看不到現在的數字，不等於碗是空的
+            state.mood == HomeMascotMood.Locked || state.mood == HomeMascotMood.Outdated ->
+                HomeMascotLine(state.mood.lineResId)
             remaining == null || remaining <= 0 -> HomeMascotLine(R.string.home_mascot_bowl_empty)
             formattedReset != null -> HomeMascotLine(R.string.home_mascot_bowl_reset, listOf(remaining, formattedReset))
             else -> HomeMascotLine(R.string.home_mascot_bowl, listOf(remaining))

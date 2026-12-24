@@ -47,6 +47,13 @@ class HomeMascotChatterTest {
         assertEquals(R.string.home_mascot_bowl_empty, HomeMascotChatter.bowlLine(unknown, null).resId)
     }
 
+    @Test
+    fun `locked or outdated bowl is never called empty`() {
+        listOf(HomeMascotMood.Locked, HomeMascotMood.Outdated).forEach { mood ->
+            assertEquals(HomeMascotLine(mood.lineResId), HomeMascotChatter.bowlLine(HomeMascotState(mood), null))
+        }
+    }
+
     // 2026-11-28 是週六、2026-11-29 是週日
     private fun at(day: Int, hour: Int, minute: Int = 0) = LocalDateTime.of(2026, 11, day, hour, minute)
 

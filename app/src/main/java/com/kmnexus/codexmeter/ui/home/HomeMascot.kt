@@ -95,7 +95,12 @@ enum class HomeMascotMood(
     AteAll(R.string.home_mascot_ate_all, 0f),
     Locked(R.string.home_mascot_locked, 0.6f),
     Waiting(R.string.home_mascot_waiting, 0.4f),
+
+    /** 有數字但太舊了：不拿舊數字判斷餓不餓，只請你更新。 */
+    Outdated(R.string.home_mascot_outdated, OUTDATED_BOWL_FILL),
 }
+
+private const val OUTDATED_BOWL_FILL = 0.4f
 
 data class HomeMascotState(
     val mood: HomeMascotMood,
@@ -106,10 +111,20 @@ data class HomeMascotState(
 )
 
 object HomeMascotMoodResolver {
+    /** stale 用畫面上「幾小時前更新」的同一個判斷；要重新登入比資料舊更優先。 */
+    fun resolve(
+        status: HomeContentStatus,
+        stale: Boolean,
+        cards: List<HomeQuotaCardUi>,
+        now: Instant,
+    ): HomeMascotState {
+        val outdated = stale && status != HomeContentStatus.AuthRequired
+        return resolve(if (outdated) HomeContentStatus.Expired else status, cards, now)
+    }
+
     fun resolve(status: HomeContentStatus, cards: List<HomeQuotaCardUi>, now: Instant): HomeMascotState {
-        if (status == HomeContentStatus.AuthRequired || status == HomeContentStatus.Expired) {
-            return HomeMascotState(HomeMascotMood.Locked)
-        }
+        if (status == HomeContentStatus.AuthRequired) return HomeMascotState(HomeMascotMood.Locked)
+        if (status == HomeContentStatus.Expired) return HomeMascotState(HomeMascotMood.Outdated)
         val percentCards = cards.filter { it.percent != null }
         val card = percentCards.firstOrNull { it.isPrimary } ?: percentCards.firstOrNull()
             ?: return HomeMascotState(HomeMascotMood.Waiting)
@@ -599,7 +614,7 @@ internal fun QuotaCat(
         HomeMascotMood.Relaxed -> colors.success
         HomeMascotMood.Stuffed -> colors.warning
         HomeMascotMood.AteAll -> colors.danger
-        HomeMascotMood.Locked, HomeMascotMood.Waiting -> colors.secondary
+        HomeMascotMood.Locked, HomeMascotMood.Waiting, HomeMascotMood.Outdated -> colors.secondary
     }
     // 切帳號或刷新時，碗裡的飼料高度和顏色慢慢流過去，不要一下跳
     val foodColor by animateColorAsState(targetFoodColor, label = "food-color")
