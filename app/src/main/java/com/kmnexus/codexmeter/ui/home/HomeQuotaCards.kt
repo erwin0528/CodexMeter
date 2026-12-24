@@ -40,6 +40,7 @@ import com.kmnexus.codexmeter.ui.motion.MotionQuotaRail
 import com.kmnexus.codexmeter.ui.motion.rememberCodexMeterAnimatorsEnabled
 import com.kmnexus.codexmeter.ui.theme.CodexMeterSpacing
 import com.kmnexus.codexmeter.ui.theme.CodexMeterTypography
+import com.kmnexus.codexmeter.widget.overview.compactLabel
 
 @Composable
 internal fun HomeQuotaCards(quotaCards: List<HomeQuotaCardUi>) {
@@ -114,7 +115,7 @@ private fun PercentQuotaCard(card: HomeQuotaCardUi) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = stringResource(card.titleResId),
+                text = percentCardTitle(card),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
@@ -147,6 +148,14 @@ private fun PercentQuotaCard(card: HomeQuotaCardUi) {
             maxLines = 1,
         )
     }
+}
+
+/** 大數字是「剩多少」，寫在標題上（5 小時剩餘）：半張卡放不下「剩 100%」。沒數字時照原本的名稱。 */
+@Composable
+private fun percentCardTitle(card: HomeQuotaCardUi): String {
+    val label = stringResource(card.titleResId)
+    if (card.percent == null) return label
+    return stringResource(R.string.quota_title_remaining_format, compactLabel(label))
 }
 
 @Composable

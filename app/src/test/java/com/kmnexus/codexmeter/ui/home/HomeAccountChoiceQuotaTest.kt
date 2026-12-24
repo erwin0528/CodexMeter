@@ -1,5 +1,6 @@
 package com.kmnexus.codexmeter.ui.home
 
+import com.kmnexus.codexmeter.domain.model.AccountStatus
 import com.kmnexus.codexmeter.domain.model.LocalAccountId
 import com.kmnexus.codexmeter.domain.model.ProviderAccountId
 import com.kmnexus.codexmeter.domain.model.ProviderId
@@ -69,5 +70,16 @@ class HomeAccountChoiceQuotaTest {
             now,
         )
         assertEquals(QuotaPace.Depleted, quota.pace)
+    }
+
+    @Test
+    fun `account that needs login reports no number`() {
+        val snapshot = snapshot(window("5h", used = 10, primary = true, resetInMinutes = 60, seconds = 18_000))
+
+        val expired = HomeAccountChoiceQuota.forAccount(AccountStatus.NeedsReauth, snapshot, now)
+        assertNull(expired.remainingPercent)
+        assertEquals(QuotaPace.Unknown, expired.pace)
+
+        assertEquals(90, HomeAccountChoiceQuota.forAccount(AccountStatus.Active, snapshot, now).remainingPercent)
     }
 }

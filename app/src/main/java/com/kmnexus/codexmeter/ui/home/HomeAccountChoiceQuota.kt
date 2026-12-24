@@ -1,5 +1,6 @@
 package com.kmnexus.codexmeter.ui.home
 
+import com.kmnexus.codexmeter.domain.model.AccountStatus
 import com.kmnexus.codexmeter.domain.quota.QuotaSnapshot
 import com.kmnexus.codexmeter.domain.quota.QuotaWindowDisplayKind
 import com.kmnexus.codexmeter.widget.overview.QuotaPace
@@ -14,6 +15,13 @@ import java.time.Instant
 data class HomeAccountChoiceQuota(val remainingPercent: Int?, val pace: QuotaPace) {
     companion object {
         private val NONE = HomeAccountChoiceQuota(null, QuotaPace.Unknown)
+
+        /** 登入失效的帳號不給數字：最後一次的 % 已經不能當現況，額度池和黑貓也不會拿去算。 */
+        fun forAccount(
+            status: AccountStatus,
+            snapshot: QuotaSnapshot?,
+            now: Instant = Instant.now(),
+        ): HomeAccountChoiceQuota = if (status == AccountStatus.NeedsReauth) NONE else from(snapshot, now)
 
         fun from(snapshot: QuotaSnapshot?, now: Instant = Instant.now()): HomeAccountChoiceQuota {
             val percentWindows = snapshot?.windows.orEmpty()

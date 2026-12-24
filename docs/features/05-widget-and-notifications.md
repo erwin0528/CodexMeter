@@ -29,6 +29,7 @@
 - 参考尺寸阈值不是随意值：宽阈值 250dp、高阈值 110dp，避免 3 列实际宽度被误判成 4 列布局。
 - 每个变体字段容量固定：1/2/3/4；超出字段直接截断，不做横向滚动。
 - `AlertPolicy` 的去重键是 `(providerId, localAccountId, windowId, resetAt, threshold)`；resetAt 变了会重新告警。
+- 账号错误通知的去重键是 `(providerId, localAccountId, reason, 最近一次成功刷新的时间)`，存在同一张 `alert_states` 表（`window_id = account_error:<reason>`）；刷新成功后才会再通知。
 - percent/count/balance 三类窗口阈值逻辑不同：percent 看 remainingPercent，count 换算剩余百分比，balance 直接比较金额。
 - 主窗口告警有额外闸门：若 `primaryWindowCanAlert=false`，主窗口不告警；非主窗口按启用窗口集合判断。
 - 常驻通知 `STATUS_CHANNEL_ID` importance 为 LOW 且显式关声音震动；不要把它和高优先级 alert 渠道混用。

@@ -186,7 +186,10 @@ class HomeViewModel(
                 result.accounts
                     .filterNot { it.status == AccountStatus.Deleted }
                     .map { account ->
-                        val quota = HomeAccountChoiceQuota.from(result.latestQuotaSnapshots[account.localAccountId])
+                        val quota = HomeAccountChoiceQuota.forAccount(
+                            status = account.status,
+                            snapshot = result.latestQuotaSnapshots[account.localAccountId],
+                        )
                         HomeAccountChoiceUi(
                             localAccountId = account.localAccountId,
                             providerId = account.providerId,
@@ -196,6 +199,7 @@ class HomeViewModel(
                             providerIconResId = ProviderRegistry.iconFor(account.providerId),
                             remainingPercent = quota.remainingPercent,
                             pace = quota.pace,
+                            needsLogin = account.status == AccountStatus.NeedsReauth,
                         )
                     }
             } catch (exception: CancellationException) {
@@ -264,6 +268,9 @@ class HomeViewModel(
             .map { it.withConvertedBalance(currencyPreferences.targetCurrency, exchangeRates) }
             .map { window -> window.toQuotaCard() }
             .linkedToWeekly()
+            .map { if (state.status == CurrentQuotaStatus.AuthRequired) it.markedBeforeLogout() else it }
+        // 登入失效後就不知道實際用量了，拿舊數字往後推的預測不顯示
+        val forecastCards = if (state.status == CurrentQuotaStatus.AuthRequired) emptyList() else quotaCards
         val effectiveRefreshing = isRefreshing || state.status == CurrentQuotaStatus.Loading
 
         return HomeUiState(
@@ -288,10 +295,10 @@ class HomeViewModel(
             trend = HomeTrendUi(
                 metricLabelResId = state.trendWindow()?.displayKind.metricLabelResId(),
                 points = trendPointsByAccount[state.account?.localAccountId].orEmpty(),
-                weeklyForecast = weeklyForecastFor(quotaCards),
-                hasWeeklyWindow = quotaCards.any { it.isWeeklyPercentCard() },
+                weeklyForecast = weeklyForecastFor(forecastCards),
+                hasWeeklyWindow = forecastCards.any { it.isWeeklyPercentCard() },
                 burn = _uiState.value.trend.burn,
-                showBurnRow = quotaCards.any {
+                showBurnRow = forecastCards.any {
                     it.displayKind != QuotaWindowDisplayKind.Balance && !it.isWeeklyPercentCard() &&
                         it.limitWindowSeconds != null
                 },
@@ -469,6 +476,10 @@ class HomeViewModel(
             limitWindowSeconds = limitWindowSeconds,
         )
     }
+
+    /** 登入失效：數字保留，但「正常」「偏低」換成「登入失效前」，不讓人當成現況。 */
+    private fun HomeQuotaCardUi.markedBeforeLogout(): HomeQuotaCardUi =
+        copy(tone = HomeStatusTone.Neutral, statusLabelResId = R.string.home_quota_status_before_logout)
 
     private fun QuotaWindow.toQuotaStatus(): HomeQuotaStatus {
         if (!availability.isPresentable) return HomeQuotaStatus.Unavailable

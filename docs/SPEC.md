@@ -857,7 +857,7 @@ Failure:
 - Preserve last successful snapshot.
 - Update `CurrentQuotaState` with error/staleness/auth state.
 - Update widget/status notification with safe stale/error state.
-- Notify via account/error channel only when user action is required or repeated failure crosses policy threshold.
+- Notify via account/error channel only when user action is required or repeated failure crosses policy threshold, once per failure streak (see §11.2).
 
 ### 10.3 Current state factory
 
@@ -945,6 +945,7 @@ Rules:
 - Notification text must come from string resources.
 - PendingIntent must use immutable flags unless mutability is required.
 - Notification content must not include account secrets or raw diagnostics.
+- `account_errors` notifies once per account and reason until the next successful refresh. Once a streak has notified re-login, a plain refresh failure in that streak stays silent.
 
 ---
 

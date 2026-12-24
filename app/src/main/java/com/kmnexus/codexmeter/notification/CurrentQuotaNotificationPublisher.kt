@@ -118,6 +118,8 @@ class CurrentQuotaNotificationPublisher(
         options: NotificationRequestOptions,
     ) {
         val accountErrorEvent = accountErrorEventReader.accountErrorEvent(state)
+        val dedupeKey = accountErrorEvent?.dedupeKey(state)
+        if (dedupeKey != null && alreadyNotified(dedupeKey)) return
         val accountErrorRequests = orchestrator.buildRequests(
             state = state,
             options = options.copy(
@@ -127,7 +129,23 @@ class CurrentQuotaNotificationPublisher(
             accountErrorEvent = accountErrorEvent,
         )
         accountErrorRequests.forEach(notificationSink::post)
+        if (dedupeKey != null) alertStateStore.markNotified(key = dedupeKey, notifiedAt = clock.instant())
     }
+
+    private fun AccountErrorNotificationEvent.dedupeKey(state: CurrentQuotaState): AccountErrorDedupeKey? =
+        state.account?.let { account ->
+            AccountErrorDedupeKey(
+                providerId = account.providerId,
+                localAccountId = account.localAccountId,
+                reason = reason,
+                lastSuccessAt = state.snapshot?.fetchedAt,
+            )
+        }
+
+    /** 兩種錯誤共用同一則通知：說過要重新登入之後，再說「抓失敗」只會蓋掉更重要的那句。 */
+    private suspend fun alreadyNotified(key: AccountErrorDedupeKey): Boolean =
+        alertStateStore.hasNotified(key) ||
+            alertStateStore.hasNotified(key.copy(reason = AccountErrorNotificationReason.AuthRequired))
 
     private suspend fun convertForDisplay(state: CurrentQuotaState): CurrentQuotaState {
         val currency = currencyPreferenceReader.currencyPreferences()
@@ -178,6 +196,10 @@ interface NotificationAlertStateStore {
     suspend fun hasNotified(key: AlertDedupeKey): Boolean
 
     suspend fun markNotified(event: QuotaAlertEvent, notifiedAt: Instant)
+
+    suspend fun hasNotified(key: AccountErrorDedupeKey): Boolean = false
+
+    suspend fun markNotified(key: AccountErrorDedupeKey, notifiedAt: Instant) = Unit
 }
 
 fun interface QuotaAlertWindowPreferenceReader {

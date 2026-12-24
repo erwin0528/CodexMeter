@@ -5,6 +5,8 @@ import com.kmnexus.codexmeter.data.local.entity.AlertStateEntity
 import com.kmnexus.codexmeter.domain.model.LocalAccountId
 import com.kmnexus.codexmeter.domain.model.ProviderId
 import com.kmnexus.codexmeter.domain.model.QuotaWindowId
+import com.kmnexus.codexmeter.notification.AccountErrorDedupeKey
+import com.kmnexus.codexmeter.notification.AccountErrorNotificationReason
 import com.kmnexus.codexmeter.notification.AlertDedupeKey
 import com.kmnexus.codexmeter.notification.AlertLevel
 import com.kmnexus.codexmeter.notification.QuotaAlertEvent
@@ -44,6 +46,37 @@ class RoomNotificationAlertStateStoreTest {
         assertTrue(store.hasNotified(key(null)))
         assertFalse(store.hasNotified(key(resetAt)))
     }
+
+    @Test
+    fun `account error is told once until the next successful refresh`() = runTest {
+        val key = accountErrorKey(lastSuccessAt = resetAt)
+        assertFalse(store.hasNotified(key))
+
+        store.markNotified(key, notifiedAt = resetAt)
+
+        assertTrue(store.hasNotified(key))
+        assertFalse(store.hasNotified(key.copy(lastSuccessAt = resetAt.plusSeconds(1))))
+        assertFalse(store.hasNotified(key.copy(reason = AccountErrorNotificationReason.AuthRequired)))
+        assertFalse(store.hasNotified(key.copy(localAccountId = LocalAccountId("b"))))
+    }
+
+    @Test
+    fun `account error without any success is told once`() = runTest {
+        val key = accountErrorKey(lastSuccessAt = null)
+        assertFalse(store.hasNotified(key))
+
+        store.markNotified(key, notifiedAt = resetAt)
+
+        assertTrue(store.hasNotified(key))
+        assertFalse(store.hasNotified(key.copy(lastSuccessAt = resetAt)))
+    }
+
+    private fun accountErrorKey(lastSuccessAt: Instant?) = AccountErrorDedupeKey(
+        providerId = ProviderId("claude"),
+        localAccountId = LocalAccountId("a"),
+        reason = AccountErrorNotificationReason.RepeatedRefreshFailure,
+        lastSuccessAt = lastSuccessAt,
+    )
 
     private fun key(resetAt: Instant?) = AlertDedupeKey(
         providerId = ProviderId("claude"),

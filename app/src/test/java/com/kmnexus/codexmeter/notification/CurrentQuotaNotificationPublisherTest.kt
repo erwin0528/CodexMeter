@@ -231,6 +231,29 @@ class CurrentQuotaNotificationPublisherTest {
     }
 
     @Test
+    fun `account error is posted once and only counts after it is turned on`() = runTest {
+        val sink = RecordingNotificationSink()
+        val alertStateStore = RecordingNotificationAlertStateStore()
+
+        listOf(false, true, true).forEach { accountErrorsEnabled ->
+            publisher(
+                sink = sink,
+                alertStateStore = alertStateStore,
+                options = NotificationRequestOptions(
+                    notificationPermissionAvailable = true,
+                    quotaAlertsEnabled = false,
+                    accountErrorsEnabled = accountErrorsEnabled,
+                ),
+                accountErrorEventReader = StaticAccountErrorEventReader(
+                    AccountErrorNotificationEvent(AccountErrorNotificationReason.RepeatedRefreshFailure),
+                ),
+            ).publishAccountEffects(state(usedPercent = 42, status = CurrentQuotaStatus.ErrorWithLastKnownGood))
+        }
+
+        assertEquals(listOf(NotificationChannels.ACCOUNT_ERRORS_CHANNEL_ID), sink.requests.map { it.channelId })
+    }
+
+    @Test
     fun `publish only posts status notification and does not emit account error notifications`() = runTest {
         val sink = RecordingNotificationSink()
         val publisher = publisher(
@@ -384,6 +407,7 @@ class CurrentQuotaNotificationPublisherTest {
 
     private class RecordingNotificationAlertStateStore : NotificationAlertStateStore {
         val markedKeys = mutableListOf<AlertDedupeKey>()
+        private val markedAccountErrors = mutableListOf<AccountErrorDedupeKey>()
         val notifiedAt = mutableListOf<Instant>()
 
         override suspend fun hasNotified(key: AlertDedupeKey): Boolean =
@@ -392,6 +416,13 @@ class CurrentQuotaNotificationPublisherTest {
         override suspend fun markNotified(event: QuotaAlertEvent, notifiedAt: Instant) {
             markedKeys += event.key
             this.notifiedAt += notifiedAt
+        }
+
+        override suspend fun hasNotified(key: AccountErrorDedupeKey): Boolean =
+            key in markedAccountErrors
+
+        override suspend fun markNotified(key: AccountErrorDedupeKey, notifiedAt: Instant) {
+            markedAccountErrors += key
         }
     }
 
