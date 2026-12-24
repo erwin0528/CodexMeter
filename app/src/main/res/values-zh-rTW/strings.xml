@@ -153,7 +153,7 @@
     <string name="account_credits_unavailable">無法取得</string>
     <string name="account_quota_five_hour_label">5 小時額度</string>
     <string name="account_quota_weekly_label">7 天額度</string>
-    <string name="account_quota_percent_format">%1$d%%</string>
+    <string name="account_quota_percent_format">剩 %1$d%%</string>
     <string name="account_quota_placeholder_no_data">尚無資料</string>
     <string name="window_label_generic">額度</string>
     <string name="window_label_cycle">週期額度</string>
@@ -477,8 +477,8 @@
     <string name="account_forecast_exact">照這速度剛好用完</string>
     <string name="account_forecast_daily">每天可用約 %1$d%%</string>
     <string name="home_updated_at_format">更新於 %1$s</string>
-    <string name="overview_widget_pool_format">Gemini 合計 %1$d%%</string>
-    <string name="overview_widget_pool_with_refill_format">Gemini 合計 %1$d%% · 下次補貨 %2$s</string>
+    <string name="overview_widget_pool_format">Gemini 合計剩 %1$d%%</string>
+    <string name="overview_widget_pool_with_refill_format">Gemini 合計剩 %1$d%% · 下次補貨 %2$s</string>
     <string name="settings_cat_effects_title">額度貓特效</string>
     <string name="settings_cat_effects_full">全開</string>
     <string name="settings_cat_effects_light">輕量</string>
@@ -716,4 +716,13 @@
     <string name="muse_quota_error_reset_too_far">重置時間超過 8 天，不像每週額度。</string>
     <string name="muse_quota_error_not_newer">這一筆已經存過，或比現有的舊。</string>
     <string name="muse_quota_error_save_failed">沒有存成功，原本的數字還在，請再試一次。</string>
+    <string name="home_stale_hint_self_report">%1$d 小時前回報 · 點 Muse 卡更新</string>
+    <string name="home_mascot_outdated">數字是舊的，下拉更新一下喵</string>
+    <string name="home_mascot_pet_outdated_1">先下拉更新，我才看得到碗</string>
+    <string name="home_mascot_pet_outdated_2">摸頭不會讓數字變新啦</string>
+    <string name="home_quota_status_before_logout">登入失效前</string>
+    <string name="home_pill_needs_login">需登入</string>
+    <string name="account_quota_before_logout">以下是登入失效前的數字</string>
+    <string name="quota_title_remaining_format">%1$s剩餘</string>
+    <string name="overview_widget_remaining_prefix">剩</string>
 </resources>

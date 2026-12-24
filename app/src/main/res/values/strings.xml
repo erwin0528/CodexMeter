@@ -159,7 +159,7 @@
     <string name="account_credits_unavailable">Unavailable</string>
     <string name="account_quota_five_hour_label">5h quota</string>
     <string name="account_quota_weekly_label">7-day quota</string>
-    <string name="account_quota_percent_format">%1$d%%</string>
+    <string name="account_quota_percent_format">%1$d%% left</string>
     <string name="account_quota_placeholder_no_data">No data</string>
     <string name="window_label_generic">Quota</string>
     <string name="window_label_cycle">Cycle quota</string>
@@ -477,8 +477,8 @@
     <string name="account_forecast_exact">On pace to use it all up</string>
     <string name="account_forecast_daily">About %1$d%% a day to use it all</string>
     <string name="home_updated_at_format">Updated %1$s</string>
-    <string name="overview_widget_pool_format">Gemini total %1$d%%</string>
-    <string name="overview_widget_pool_with_refill_format">Gemini total %1$d%% · next refill %2$s</string>
+    <string name="overview_widget_pool_format">Gemini total left %1$d%%</string>
+    <string name="overview_widget_pool_with_refill_format">Gemini total left %1$d%% · next refill %2$s</string>
     <string name="settings_cat_effects_title">Quota cat effects</string>
     <string name="settings_cat_effects_full">Full</string>
     <string name="settings_cat_effects_light">Light</string>
@@ -716,4 +716,13 @@
     <string name="muse_quota_error_reset_too_far">The reset time is more than 8 days away, which doesn\'t fit a weekly quota.</string>
     <string name="muse_quota_error_not_newer">This reading is already saved, or older than the current one.</string>
     <string name="muse_quota_error_save_failed">Couldn\'t save it. The previous number is unchanged; please try again.</string>
+    <string name="home_stale_hint_self_report">Reported %1$d h ago · Tap the Muse card to update</string>
+    <string name="home_mascot_outdated">These numbers are old. Pull to refresh.</string>
+    <string name="home_mascot_pet_outdated_1">Pull to refresh so I can see the bowl</string>
+    <string name="home_mascot_pet_outdated_2">Head pats won\'t update the numbers</string>
+    <string name="home_quota_status_before_logout">Before sign-out</string>
+    <string name="home_pill_needs_login">Sign in</string>
+    <string name="account_quota_before_logout">Numbers from before the sign-in expired</string>
+    <string name="quota_title_remaining_format">%1$s left</string>
+    <string name="overview_widget_remaining_prefix">Left</string>
 </resources>

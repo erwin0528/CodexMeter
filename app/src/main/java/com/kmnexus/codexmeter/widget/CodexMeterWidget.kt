@@ -48,6 +48,7 @@ import com.kmnexus.codexmeter.MainActivity
 import com.kmnexus.codexmeter.R
 import com.kmnexus.codexmeter.ui.navigation.CodexMeterLaunchDestination
 import com.kmnexus.codexmeter.ui.navigation.CodexMeterRoute
+import com.kmnexus.codexmeter.widget.overview.compactLabel
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -312,7 +313,7 @@ private fun GridFieldCell(
         ) {
             Column(horizontalAlignment = Alignment.Horizontal.CenterHorizontally) {
                 Text(
-                    text = context.getString(field.titleResId()),
+                    text = field.titleText(context),
                     style = TextStyle(color = WidgetMutedTextProvider, fontSize = 9.sp, fontWeight = FontWeight.Medium),
                     maxLines = 1,
                 )
@@ -338,7 +339,7 @@ private fun GridFieldCell(
     ) {
         Column(modifier = GlanceModifier.defaultWeight(), verticalAlignment = Alignment.Vertical.CenterVertically) {
             Text(
-                text = context.getString(field.titleResId()),
+                text = field.titleText(context),
                 style = TextStyle(color = WidgetMutedTextProvider, fontSize = 9.sp, fontWeight = FontWeight.Medium),
                 maxLines = 1,
             )
@@ -372,7 +373,7 @@ private fun RowScope.FieldCellOrHint(context: Context, field: WidgetField?) {
     ) {
         Column(modifier = GlanceModifier.defaultWeight()) {
             Text(
-                text = context.getString(field.titleResId()),
+                text = field.titleText(context),
                 style = TextStyle(color = WidgetMutedTextProvider, fontSize = 9.sp, fontWeight = FontWeight.Medium),
                 maxLines = 1,
             )
@@ -402,7 +403,7 @@ private fun FieldValueColumn(
 ) {
     Column(modifier = modifier, horizontalAlignment = alignment, verticalAlignment = Alignment.Vertical.CenterVertically) {
         Text(
-            text = context.getString(field.titleResId()),
+            text = field.titleText(context),
             style = TextStyle(color = WidgetMutedTextProvider, fontSize = 8.sp, fontWeight = FontWeight.Medium),
             maxLines = 1,
         )
@@ -479,6 +480,13 @@ private fun WidgetBrandIcon(state: WidgetQuotaState, sizeDp: Int) {
 
 private fun WidgetField.titleResId(): Int =
     com.kmnexus.codexmeter.ui.quota.quotaWindowLabelRes(windowId, limitWindowSeconds)
+
+/** 大數字是「剩多少」，寫在小標題上（5 小時剩餘），大數字那格放不下多的字。 */
+private fun WidgetField.titleText(context: Context): String {
+    val label = context.getString(titleResId())
+    if (isBalance || percent == null) return label
+    return context.getString(R.string.quota_title_remaining_format, compactLabel(label))
+}
 
 private fun WidgetField.valueText(context: Context): String =
     if (isBalance) {

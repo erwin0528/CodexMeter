@@ -59,6 +59,8 @@ data class HomeAccountChoiceUi(
     /** 主要額度的用量節奏，決定比較列小圓點的顏色。 */
     val pace: com.kmnexus.codexmeter.widget.overview.QuotaPace =
         com.kmnexus.codexmeter.widget.overview.QuotaPace.Unknown,
+    /** 登入失效：不報舊數字，改顯示要登入。 */
+    val needsLogin: Boolean = false,
 )
 
 sealed class HomeCreditsUi {
@@ -150,6 +152,8 @@ data class HomeUiState(
     val isRefreshing: Boolean,
     val manualRefreshSuccessCount: Int = 0,
 ) {
+    val needsLogin: Boolean get() = contentStatus == HomeContentStatus.AuthRequired
+
     val fiveHourCard: HomeQuotaCardUi? get() = quotaCards.firstOrNull { it.windowId == "five_hour" }
 
     val weeklyCard: HomeQuotaCardUi? get() = quotaCards.firstOrNull { it.windowId == "weekly" }

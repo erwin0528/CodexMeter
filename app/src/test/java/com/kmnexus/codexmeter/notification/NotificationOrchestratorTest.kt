@@ -292,6 +292,22 @@ class NotificationOrchestratorTest {
     }
 
     @Test
+    fun `status notification drops the old number once login expired`() {
+        val request = orchestrator.buildRequests(
+            state = state(status = CurrentQuotaStatus.AuthRequired),
+            options = NotificationRequestOptions(
+                notificationPermissionAvailable = true,
+                statusNotificationEnabled = true,
+                catHeadEnabled = true,
+            ),
+        ).single { it.channelId == NotificationChannels.STATUS_CHANNEL_ID }
+
+        assertEquals(R.string.notification_status_body_auth_required, request.body.resourceId)
+        assertNull(request.progressPercent)
+        assertNull(request.catHead)
+    }
+
+    @Test
     fun `auth-required account error title names provider and account`() {
         val request = accountErrorRequest(localAccountId = "local-1")
 

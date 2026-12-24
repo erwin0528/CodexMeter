@@ -75,6 +75,31 @@ class HomeMascotMoodTest {
     }
 
     @Test
+    fun `資料太舊只請你更新，不說要重新登入也不猜餓不餓`() {
+        val cards = listOf(card(80, Duration.ofHours(1)))
+        val expired = HomeMascotMoodResolver.resolve(HomeContentStatus.Expired, cards, now)
+        assertEquals(HomeMascotState(HomeMascotMood.Outdated), expired)
+        // 抓失敗又放了很久：狀態是「失敗」，數字一樣是舊的
+        val failed = HomeMascotMoodResolver.resolve(HomeContentStatus.ErrorWithLastKnownGood, true, cards, now)
+        assertEquals(HomeMascotState(HomeMascotMood.Outdated), failed)
+    }
+
+    @Test
+    fun `登入失效又放很久時先講要登入`() {
+        val cards = listOf(card(80, Duration.ofHours(1)))
+        val result = HomeMascotMoodResolver.resolve(HomeContentStatus.AuthRequired, true, cards, now)
+        assertEquals(HomeMascotState(HomeMascotMood.Locked), result)
+    }
+
+    @Test
+    fun `資料還新時照剩餘額度判斷`() {
+        val cards = listOf(card(80, Duration.ofHours(1)))
+        val result = HomeMascotMoodResolver.resolve(HomeContentStatus.Fresh, false, cards, now)
+        assertEquals(HomeMascotMood.Hungry, result.mood)
+        assertEquals(80, result.remainingPercent)
+    }
+
+    @Test
     fun `滿額度又還沒開始計時也算餓`() {
         // Gemini 沒開始用時不給重置時間，碗是滿的
         assertEquals(HomeMascotMood.Hungry, resolve(cards = arrayOf(card(100, null))))
