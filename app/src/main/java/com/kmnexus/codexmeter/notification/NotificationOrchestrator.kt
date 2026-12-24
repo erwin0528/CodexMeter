@@ -8,6 +8,7 @@ import androidx.annotation.StringRes
 import com.kmnexus.codexmeter.R
 import com.kmnexus.codexmeter.domain.quota.CurrentQuotaState
 import com.kmnexus.codexmeter.domain.quota.CurrentQuotaStatus
+import com.kmnexus.codexmeter.domain.quota.QuotaWindow
 import com.kmnexus.codexmeter.domain.quota.QuotaWindowDisplayKind
 import com.kmnexus.codexmeter.providers.ProviderRegistry
 import com.kmnexus.codexmeter.ui.quota.formatProviderBalance
@@ -118,7 +119,7 @@ class NotificationOrchestrator {
             pendingIntent = homePendingIntent(STATUS_PENDING_INTENT_REQUEST_CODE),
             ongoing = true,
             catHead = catHeadInputs?.let { catHeadFor(state, it) },
-            progressPercent = state.primaryWindow
+            progressPercent = state.currentWindow()
                 ?.takeIf { it.displayKind != QuotaWindowDisplayKind.Balance }
                 ?.displayPercent
                 ?.coerceIn(0, FULL_PERCENT),
@@ -126,7 +127,7 @@ class NotificationOrchestrator {
 
     /** 餘額型（只有金額、沒有 %）不畫貓頭。 */
     private fun catHeadFor(state: CurrentQuotaState, inputs: CatHeadInputs): CatHead? {
-        val percent = state.primaryWindow
+        val percent = state.currentWindow()
             ?.takeIf { it.displayKind != QuotaWindowDisplayKind.Balance }
             ?.displayPercent
         return CatHeadChooser.choose(inputs, state.account?.localAccountId?.value, percent, inputs.capturedAt)
@@ -156,8 +157,12 @@ class NotificationOrchestrator {
         )
     }
 
+    /** 能當現況講的主要額度。登入失效後只剩舊數字，不放上常駐通知，只請人重新登入。 */
+    private fun CurrentQuotaState.currentWindow(): QuotaWindow? =
+        primaryWindow.takeUnless { status == CurrentQuotaStatus.AuthRequired }
+
     private fun quotaText(state: CurrentQuotaState): NotificationText? {
-        val window = state.primaryWindow ?: return null
+        val window = state.currentWindow() ?: return null
         if (window.displayKind == QuotaWindowDisplayKind.Balance) {
             val balance = formatProviderBalance(window.balanceAmount, window.balanceCurrency) ?: return null
             return NotificationText(

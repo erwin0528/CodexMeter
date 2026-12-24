@@ -67,6 +67,7 @@ class WidgetQuotaStateFactory(
             .filter { it.isWidgetDisplayable() }
             .take(WIDGET_MAX_FIELDS)
             .map { window ->
+                if (status == CurrentQuotaStatus.AuthRequired) return@map window.withoutValue()
                 val isBalance = window.displayKind == QuotaWindowDisplayKind.Balance
                 WidgetField(
                     windowId = window.windowId.value,
@@ -80,6 +81,19 @@ class WidgetQuotaStateFactory(
                 )
             }
     }
+
+    /** 登入失效：欄位留著、數字拿掉（畫面顯示「--」）。小工具沒空間說明「這是舊的」，乾脆不報。 */
+    private fun QuotaWindow.withoutValue(): WidgetField =
+        WidgetField(
+            windowId = windowId.value,
+            isBalance = displayKind == QuotaWindowDisplayKind.Balance,
+            percent = null,
+            balanceAmount = null,
+            balanceCurrency = null,
+            resetAt = null,
+            tone = WidgetQuotaTone.Neutral,
+            limitWindowSeconds = limitWindowSeconds,
+        )
 
     private fun CurrentQuotaStatus.toWidgetStatus(): WidgetQuotaStatus =
         when (this) {

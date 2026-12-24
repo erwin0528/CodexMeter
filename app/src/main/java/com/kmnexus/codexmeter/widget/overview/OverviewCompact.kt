@@ -1,6 +1,8 @@
 package com.kmnexus.codexmeter.widget.overview
 
 import com.kmnexus.codexmeter.widget.LocalWidgetGlass
+import com.kmnexus.codexmeter.widget.WidgetQuotaTone
+import com.kmnexus.codexmeter.widget.statusAccentProvider
 import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
@@ -95,31 +97,18 @@ internal fun CompactOverviewContent(
                 return@Column
             }
             val pace = QuotaPaceCalculator.pace(row, now)
-            val main = row.main
             Row(
                 modifier = GlanceModifier.fillMaxWidth().defaultWeight(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Image(
                     provider = ImageProvider(ringBitmap(context, row, pace, now)),
-                    contentDescription = listOfNotNull(row.accountName, main?.valueText(context)).joinToString(" "),
+                    contentDescription = row.spokenSummary(context),
                     modifier = GlanceModifier.width(COMPACT_RING_DP.dp).height(COMPACT_RING_DP.dp),
                 )
                 Spacer(modifier = GlanceModifier.width(8.dp))
                 Column {
-                    Text(
-                        text = if (refreshing) {
-                            context.getString(R.string.overview_widget_refreshing)
-                        } else {
-                            main?.valueText(context) ?: context.getString(statusLabelFor(row))
-                        },
-                        style = TextStyle(
-                            color = main?.let { paceText(pace, it.tone) } ?: MutedText,
-                            fontSize = if (refreshing) 12.sp else 22.sp,
-                            fontWeight = FontWeight.Bold,
-                        ),
-                        maxLines = 1,
-                    )
+                    CompactValue(context, row, pace, refreshing)
                     paceLabelRes(pace)?.let { label ->
                         Text(
                             text = context.getString(label),
@@ -136,6 +125,31 @@ internal fun CompactOverviewContent(
                 modifier = GlanceModifier.fillMaxWidth().height(16.dp),
             )
         }
+    }
+}
+
+/** 圓環旁邊的大字：更新中、要登入、沒資料時寫字，其他時候寫「剩 58%」。 */
+@Suppress("FunctionNaming") // Compose 元件慣例用大寫開頭
+@Composable
+private fun CompactValue(context: Context, row: OverviewRow, pace: QuotaPace, refreshing: Boolean) {
+    val main = row.main
+    if (refreshing || row.needsAttention || main == null) {
+        val label = if (refreshing) R.string.overview_widget_refreshing else statusLabelFor(row)
+        val color = if (row.needsAttention && !refreshing) WidgetQuotaTone.Danger.statusAccentProvider() else MutedText
+        Text(
+            text = context.getString(label),
+            style = TextStyle(color = color, fontSize = 12.sp, fontWeight = FontWeight.Bold),
+            maxLines = 2,
+        )
+        return
+    }
+    Row(verticalAlignment = Alignment.Bottom) {
+        RemainingPrefix(context, main)
+        Text(
+            text = main.valueText(context),
+            style = TextStyle(color = paceText(pace, main.tone), fontSize = 22.sp, fontWeight = FontWeight.Bold),
+            maxLines = 1,
+        )
     }
 }
 

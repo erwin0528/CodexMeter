@@ -189,7 +189,9 @@ fun HomeScreen(
                 onLoginClick = onLoginClick,
             )
         } else {
-            val mascotState = HomeMascotMoodResolver.resolve(uiState.contentStatus, uiState.quotaCards, Instant.now())
+            val stale = DataFreshness.isStale(uiState.refresh.lastSuccessfulRefreshAt, LocalNow.current())
+            val mascotState =
+                HomeMascotMoodResolver.resolve(uiState.contentStatus, stale, uiState.quotaCards, Instant.now())
             HomeMascotCard(
                 modifier = Modifier.catPerch("mascot"),
                 state = mascotState,
@@ -197,14 +199,14 @@ fun HomeScreen(
                     MascotBowlSnapshot(id.value, uiState.account.displayName, mascotState.remainingPercent)
                 },
                 watch = BlackCatWatch.pick(uiState.accountChoices, uiState.account?.localAccountId),
-                stale = DataFreshness.isStale(uiState.refresh.lastSuccessfulRefreshAt, LocalNow.current()),
+                // 登入失效時更新也沒用，開場別叫人下拉
+                stale = stale && !uiState.needsLogin,
                 rateLimited = uiState.errorMessageResId == R.string.error_rate_limited,
             )
             ServiceStatusBanner(providerId = uiState.account?.providerId)
             if (uiState.quotaCards.isNotEmpty()) {
-                // 舊資料整塊調淡（只改透明度，不改大小，版面不會跳）
-                val stale = DataFreshness.isStale(uiState.refresh.lastSuccessfulRefreshAt, LocalNow.current())
-                Box(modifier = Modifier.alpha(if (stale) STALE_ALPHA else 1f).catPerch("quota")) {
+                // 舊資料、登入失效前的資料整塊調淡（只改透明度，不改大小，版面不會跳）
+                Box(modifier = Modifier.alpha(uiState.quotaAlpha(stale)).catPerch("quota")) {
                     HomeQuotaCards(
                         quotaCards = uiState.quotaCards,
                     )
@@ -270,7 +272,7 @@ private fun HomeHeader(
                 val stale = DataFreshness.isStale(lastSuccess, now)
                 Text(
                     text = when {
-                        stale && lastSuccess != null -> stringResource(
+                        stale && !uiState.needsLogin && lastSuccess != null -> stringResource(
                             R.string.home_stale_hint,
                             DataFreshness.hoursAgo(lastSuccess, now).toInt(),
                         )
@@ -279,7 +281,11 @@ private fun HomeHeader(
                         else -> stringResource(uiState.statusDescriptionResId)
                     },
                     style = MaterialTheme.typography.bodyMedium,
-                    color = if (stale) CodexMeterTheme.colors.warning else MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = if (stale || uiState.needsLogin) {
+                        CodexMeterTheme.colors.warning
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
                 )
             }
             if (uiState.contentStatus != HomeContentStatus.Unauthenticated) {
@@ -327,5 +333,7 @@ private fun HomeRefreshIconButton(
         )
     }
 }
+
+private fun HomeUiState.quotaAlpha(stale: Boolean): Float = if (stale || needsLogin) STALE_ALPHA else 1f
 
 private const val STALE_ALPHA = 0.5f

@@ -43,6 +43,17 @@ class WidgetQuotaStateFactoryTest {
     }
 
     @Test
+    fun `login expired keeps the fields but drops the old numbers`() {
+        val windows = listOf(percentWindow("five_hour", usedPercent = 13), percentWindow("weekly", usedPercent = 58))
+        val result = factory.create(freshState(windows).copy(status = CurrentQuotaStatus.AuthRequired))
+
+        assertEquals(WidgetQuotaStatus.AuthRequired, result.status)
+        assertEquals(listOf("five_hour", "weekly"), result.fields.map { it.windowId })
+        assertTrue(result.fields.all { it.percent == null && it.resetAt == null })
+        assertTrue(result.fields.all { it.tone == WidgetQuotaTone.Neutral })
+    }
+
+    @Test
     fun `selected depleted percent window renders as zero percent field`() {
         // 回归 issue #6 / PR#8 复审：勾选的耗尽窗口（5h 配额 0%）保存后必须仍生成 Widget 字段。
         val state = freshState(

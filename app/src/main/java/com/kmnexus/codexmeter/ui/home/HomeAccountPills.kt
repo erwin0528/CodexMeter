@@ -24,8 +24,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.kmnexus.codexmeter.R
 import com.kmnexus.codexmeter.domain.model.LocalAccountId
@@ -95,16 +98,34 @@ private fun AccountPill(
                 horizontalArrangement = Arrangement.spacedBy(CodexMeterSpacing.xs),
             ) {
                 Text(
-                    text = choice.remainingPercent?.let { stringResource(R.string.account_quota_percent_format, it) }
-                        ?: stringResource(R.string.account_quota_placeholder_no_data),
+                    text = pillValue(choice),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
-                    color = colors.primary,
+                    color = if (choice.needsLogin) colors.warning else colors.primary,
                     maxLines = 1,
                 )
                 Box(Modifier.size(PACE_DOT).clip(CircleShape).background(paceColor(choice.pace)))
             }
         }
+    }
+}
+
+/** 「剩 58%」：數字照原本大小，「剩」縮小，三個帳號並排時才放得下。 */
+@Composable
+private fun pillValue(choice: HomeAccountChoiceUi): AnnotatedString {
+    val percent = choice.remainingPercent
+    if (choice.needsLogin || percent == null) {
+        val resId =
+            if (choice.needsLogin) R.string.home_pill_needs_login else R.string.account_quota_placeholder_no_data
+        return AnnotatedString(stringResource(resId))
+    }
+    val text = stringResource(R.string.account_quota_percent_format, percent)
+    val number = "$percent%"
+    val small = MaterialTheme.typography.labelMedium.toSpanStyle()
+    return buildAnnotatedString {
+        withStyle(small) { append(text.substringBefore(number)) }
+        append(number)
+        withStyle(small) { append(text.substringAfter(number)) }
     }
 }
 
